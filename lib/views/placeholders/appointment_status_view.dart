@@ -7,7 +7,6 @@ import '../../models/appointment_model.dart';
 import '../../state/app_state.dart';
 import '../../widgets/service_item_card.dart';
 import '../../widgets/slot_filter_chip.dart';
-import 'placeholder_screen_scaffold.dart';
 
 /// Tela 11 — Controle Rápido de Status do Atendimento (Semáforo).
 ///
@@ -46,153 +45,220 @@ class _AppointmentStatusViewState extends State<AppointmentStatusView> {
     final target = _resolveTarget(appState, routeArgs);
     final textTheme = Theme.of(context).textTheme;
 
-    return PlaceholderScreenScaffold(
-      screenNumber: 11,
-      title: 'Controle de Status',
-      description:
-          'Semáforo operacional para o profissional iniciar, concluir ou cancelar o atendimento em um toque.',
-      primaryActionLabel: 'Voltar à agenda do prestador',
-      primaryRoute: AppRoutes.providerTimeline,
-      secondaryActionLabel: 'Configurar regras da agenda',
-      secondaryRoute: AppRoutes.providerSettingsRules,
-      bodyContent: target == null
-          ? const Card(
-              child: Padding(
-                padding: EdgeInsets.all(AppDimensions.spacingSm),
-                child: Text('Nenhum atendimento disponível para gerenciamento.'),
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (appState.appointments.length > 1) ...[
-                  Text(
-                    'Selecionar atendimento',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: AppDimensions.screenPadding,
+        title: const Text('Controle de Status'),
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.screenPadding,
+            AppDimensions.spacingXs,
+            AppDimensions.screenPadding,
+            AppDimensions.spacingMd,
+          ),
+          children: [
+            if (target == null)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(AppDimensions.spacingSm),
+                  child:
+                      Text('Nenhum atendimento disponível para gerenciamento.'),
+                ),
+              )
+            else ...[
+              if (appState.appointments.length > 1) ...[
+                Text(
+                  'Selecionar atendimento',
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
                   ),
-                  const SizedBox(height: AppDimensions.spacingXs),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: appState.appointments.map((apt) {
-                        return Padding(
-                          padding: const EdgeInsets.only(
-                            right: AppDimensions.spacingXs,
-                          ),
-                          child: AgendaFilterChip(
-                            label: '${apt.hora} • ${apt.cliente}',
-                            selected: apt.id == target.id,
-                            onTap: () {
-                              setState(() {
-                                _selectedAppointmentId = apt.id;
-                              });
-                            },
-                          ),
-                        );
-                      }).toList(growable: false),
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.spacingSm),
-                ],
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: AppointmentStatusBadge(
-                                status: target.status,
-                              ),
-                            ),
-                            Text(
-                              '${target.dataFormatada} • ${target.hora}',
-                              style: textTheme.bodySmall?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                ),
+                const SizedBox(height: AppDimensions.spacingXs),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: appState.appointments.map((apt) {
+                      return Padding(
+                        padding: const EdgeInsets.only(
+                          right: AppDimensions.spacingXs,
                         ),
-                        const SizedBox(height: 12),
-                        Text(
-                          target.servicoNome,
-                          style: textTheme.titleLarge,
+                        child: AgendaFilterChip(
+                          label: '${apt.hora} • ${apt.cliente}',
+                          selected: apt.id == target.id,
+                          onTap: () {
+                            setState(() {
+                              _selectedAppointmentId = apt.id;
+                            });
+                          },
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Cliente: ${target.cliente}',
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Valor: ${target.valorFormatado}',
-                          style: textTheme.bodyLarge?.copyWith(
-                            color: AppColors.primary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
-                    ),
+                      );
+                    }).toList(growable: false),
                   ),
                 ),
                 const SizedBox(height: AppDimensions.spacingSm),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Semáforo de atendimento',
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
+              ],
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingSm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: AppointmentStatusBadge(
+                              status: target.status,
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Toque em um estado abaixo para atualizar imediatamente.',
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: AppDimensions.spacingSm),
-                        ...AppointmentStatus.values.map((status) {
-                          final isCurrent = target.status == status;
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: AppDimensions.spacingXs,
+                          Text(
+                            '${target.dataFormatada} • ${target.hora}',
+                            style: textTheme.bodySmall?.copyWith(
+                              fontWeight: FontWeight.w600,
                             ),
-                            child: _StatusTrafficLightTile(
-                              status: status,
-                              selected: isCurrent,
-                              onTap: () {
-                                HapticFeedback.selectionClick();
-                                appState.alterarStatusAgendamento(
-                                  target.id,
-                                  status,
-                                );
-                                ScaffoldMessenger.of(context)
-                                  ..hideCurrentSnackBar()
-                                  ..showSnackBar(
-                                    SnackBar(
-                                      duration: const Duration(seconds: 2),
-                                      content: Text(
-                                        'Status alterado para ${status.label}.',
-                                      ),
-                                    ),
-                                  );
-                              },
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        target.servicoNome,
+                        style: textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Cliente: ${target.cliente}',
+                        style: textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Valor: ${target.valorFormatado}',
+                        style: textTheme.bodyLarge?.copyWith(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(height: AppDimensions.spacingSm),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingSm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Semáforo de atendimento',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Toque em um estado abaixo para atualizar imediatamente.',
+                        style: textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: AppDimensions.spacingSm),
+                      ...AppointmentStatus.values.map((status) {
+                        final isCurrent = target.status == status;
+                        return Padding(
+                          padding: const EdgeInsets.only(
+                            bottom: AppDimensions.spacingXs,
+                          ),
+                          child: _StatusTrafficLightTile(
+                            status: status,
+                            selected: isCurrent,
+                            onTap: () {
+                              HapticFeedback.selectionClick();
+                              appState.alterarStatusAgendamento(
+                                target.id,
+                                status,
+                              );
+                              ScaffoldMessenger.of(context)
+                                ..hideCurrentSnackBar()
+                                ..showSnackBar(
+                                  SnackBar(
+                                    duration: const Duration(seconds: 2),
+                                    content: Text(
+                                      'Status alterado para ${status.label}.',
+                                    ),
+                                  ),
+                                );
+                            },
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          indicatorColor: AppColors.secondaryContainer,
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const IconThemeData(color: AppColors.success);
+            }
+            return const IconThemeData(color: AppColors.onSurfaceVariant);
+          }),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const TextStyle(
+                color: AppColors.success,
+                fontWeight: FontWeight.w600,
+              );
+            }
+            return const TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: 2,
+          onDestinationSelected: (index) {
+            HapticFeedback.selectionClick();
+            switch (index) {
+              case 0:
+                Navigator.of(context).pushNamed(AppRoutes.homeCustomer);
+              case 1:
+                Navigator.of(context).pushNamed(AppRoutes.catalogServices);
+              case 2:
+                Navigator.of(context).pushNamed(AppRoutes.providerTimeline);
+              case 3:
+                Navigator.of(context).pushNamed(AppRoutes.profileSwitch);
+            }
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Início',
             ),
+            NavigationDestination(
+              icon: Icon(Icons.store_mall_directory_outlined),
+              selectedIcon: Icon(Icons.store_mall_directory_rounded),
+              label: 'Catálogo',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_today_outlined),
+              selectedIcon: Icon(Icons.calendar_today_rounded),
+              label: 'Agenda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Perfil',
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
