@@ -15,9 +15,7 @@ class PlaceholderScreenScaffold extends StatelessWidget {
   /// Cria um esqueleto funcional padronizado para as telas do fluxo.
   const PlaceholderScreenScaffold({
     super.key,
-    required this.screenNumber,
     required this.title,
-    required this.description,
     required this.primaryActionLabel,
     required this.primaryRoute,
     this.primaryIcon = Icons.arrow_forward_rounded,
@@ -29,6 +27,7 @@ class PlaceholderScreenScaffold extends StatelessWidget {
     this.onPrimaryAction,
     this.onSecondaryAction,
     this.onBackPressed,
+    this.showHomeShortcut = true,
   }) : assert(
           bodyContent == null || slivers == null,
           'Forneça apenas bodyContent ou slivers, nunca ambos simultaneamente.',
@@ -47,7 +46,10 @@ class PlaceholderScreenScaffold extends StatelessWidget {
   final String primaryActionLabel;
 
   /// Rota de destino padrão do botão principal.
-  final String primaryRoute;
+  final String? primaryRoute;
+
+  /// Permite ocultar o atalho quando a Home está fora do fluxo ativo.
+  final bool showHomeShortcut;
 
   /// Ícone exibido no botão principal do rodapé.
   final IconData primaryIcon;
@@ -86,7 +88,9 @@ class PlaceholderScreenScaffold extends StatelessWidget {
     if (navigator.canPop()) {
       navigator.pop();
     } else {
-      navigator.pushReplacementNamed(AppRoutes.homeCustomer);
+      navigator.pushReplacementNamed(
+        showHomeShortcut ? AppRoutes.homeCustomer : AppRoutes.catalogServices,
+      );
     }
   }
 
@@ -97,7 +101,9 @@ class PlaceholderScreenScaffold extends StatelessWidget {
       onPrimaryAction!();
       return;
     }
-    Navigator.of(context).pushNamed(primaryRoute);
+    if (primaryRoute case final route?) {
+      Navigator.of(context).pushNamed(route);
+    }
   }
 
   void _handleSecondary(BuildContext context) {

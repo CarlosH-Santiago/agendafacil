@@ -46,10 +46,7 @@ class _ConfirmationSuccessViewState extends State<ConfirmationSuccessView> {
     final textTheme = Theme.of(context).textTheme;
 
     return PlaceholderScreenScaffold(
-      screenNumber: 9,
       title: 'Agendamento Confirmado',
-      description:
-          'Feedback visual imediato da reserva efetivada com opção dedicada para salvar o compromisso na agenda do dispositivo móvel.',
       primaryActionLabel: 'Ver histórico de reservas',
       primaryRoute: AppRoutes.customerHistory,
       secondaryActionLabel: 'Voltar para o início',

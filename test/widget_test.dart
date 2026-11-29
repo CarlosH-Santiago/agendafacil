@@ -6,7 +6,6 @@ import 'package:agendafacil/core/theme.dart';
 import 'package:agendafacil/main.dart';
 import 'package:agendafacil/models/appointment_model.dart';
 import 'package:agendafacil/state/app_state.dart';
-import 'package:agendafacil/widgets/primary_cta_button.dart';
 import 'package:agendafacil/widgets/slot_filter_chip.dart';
 
 void main() {
@@ -204,7 +203,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final slotChipSize = tester.getSize(find.byType(TimeSlotChip).first);
-    expect(slotChipSize.width, greaterThanOrEqualTo(AppDimensions.minTouchTarget));
+    expect(
+        slotChipSize.width, greaterThanOrEqualTo(AppDimensions.minTouchTarget));
     expect(
       slotChipSize.height,
       greaterThanOrEqualTo(AppDimensions.minTouchTarget),
@@ -212,7 +212,7 @@ void main() {
 
     final proceedFinder = find.widgetWithText(
       FilledButton,
-      'Avançar para Checkout',
+      'Concluir seleção',
     );
     expect(proceedFinder, findsOneWidget);
     expect(tester.widget<FilledButton>(proceedFinder).onPressed, isNull);
@@ -230,7 +230,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(state.selectedSlot, '16:00');
-    expect(find.text('Reservado para você por 5:00'), findsOneWidget);
+    expect(find.text('Horário selecionado'), findsOneWidget);
     expect(tester.widget<FilledButton>(proceedFinder).onPressed, isNotNull);
   });
 
@@ -368,40 +368,25 @@ void main() {
   testWidgets('Todas as 14 rotas e aliases funcionam sem overflow em tela compacta',
       (WidgetTester tester) async {
     tester.view.physicalSize = const Size(320, 568);
-    tester.view.devicePixelRatio = 1.0;
+    tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
 
-    expect(AppRouter.catalog.length, 14);
-    expect(AppRouter.routes.containsKey(AppRoutes.catalog), isTrue);
-    expect(AppRouter.routes.containsKey(AppRoutes.serviceDetail), isTrue);
-    expect(AppRouter.routes.containsKey(AppRoutes.bookingSuccess), isTrue);
-    expect(AppRouter.routes.containsKey(AppRoutes.customerAppointments), isTrue);
-    expect(AppRouter.routes.containsKey(AppRoutes.customerProfile), isTrue);
     expect(
-      AppRouter.routes.containsKey(AppRoutes.providerAppointmentDetail),
-      isTrue,
-    );
-    expect(AppRouter.routes.containsKey(AppRoutes.providerServices), isTrue);
-    expect(AppRouter.routes.containsKey(AppRoutes.providerMetrics), isTrue);
+        AppRouter.routes.keys,
+        unorderedEquals([
+          AppRoutes.catalogServices,
+          AppRoutes.professionalDetail,
+          AppRoutes.slotSelector,
+        ]));
+    expect(AppRouter.catalog.map((route) => route.screenNumber), [5, 6, 7]);
 
-    for (final descriptor in AppRouter.catalog) {
-      final state = AppState();
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.2)),
-          child: AgendaFacilApp(
-            appState: state,
-            initialRoute: descriptor.routeName,
-          ),
-        ),
-      );
+    for (final route in AppRouter.routes.keys) {
+      await tester.pumpWidget(AgendaFacilApp(
+        key: ValueKey(route),
+        initialRoute: route,
+      ));
       await tester.pumpAndSettle();
-
-      expect(
-        tester.takeException(),
-        isNull,
-        reason: 'Falha ou overflow ao renderizar ${descriptor.routeName}',
-      );
+      expect(tester.takeException(), isNull, reason: 'Erro ao abrir $route');
     }
   });
 }

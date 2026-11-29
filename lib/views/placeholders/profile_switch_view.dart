@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
@@ -132,6 +131,18 @@ class ProfileSwitchView extends StatelessWidget {
     final appState = AppStateScope.of(context);
     final textTheme = Theme.of(context).textTheme;
     final isProvider = appState.activeProfile == UserProfile.prestador;
+    final initials = appState.userName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first.toUpperCase())
+        .join();
+    final accountLabel = appState.isGuest
+        ? 'Entre com e-mail para acessar sua conta'
+        : (appState.userEmail.isEmpty
+            ? 'Conta de demonstração'
+            : appState.userEmail);
 
     return Scaffold(
       appBar: AppBar(

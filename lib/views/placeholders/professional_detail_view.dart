@@ -25,14 +25,10 @@ class ProfessionalDetailView extends StatelessWidget {
         .toList(growable: false);
 
     return PlaceholderScreenScaffold(
-      screenNumber: 6,
       title: 'Detalhes do Profissional',
-      description:
-          'Apresenta o perfil do especialista, portfólio de atendimentos, endereço do estúdio e avaliações prévias validadas.',
       primaryActionLabel: 'Escolher data e horário',
       primaryRoute: AppRoutes.slotSelector,
-      secondaryActionLabel: 'Voltar ao catálogo',
-      secondaryRoute: AppRoutes.catalogServices,
+      showHomeShortcut: false,
       bodyContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -68,11 +64,13 @@ class ProfessionalDetailView extends StatelessWidget {
                                   color: AppColors.warning,
                                 ),
                                 const SizedBox(width: 4),
-                                Text(
-                                  '${service.avaliacao.toStringAsFixed(1)} • Avaliações verificadas',
-                                  style: textTheme.bodySmall?.copyWith(
-                                    color: AppColors.onSurface,
-                                    fontWeight: FontWeight.w600,
+                                Flexible(
+                                  child: Text(
+                                    '${service.avaliacao.toStringAsFixed(1)} • Avaliações verificadas',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: AppColors.onSurface,
+                                      fontWeight: FontWeight.w600,
+                                    ),
                                   ),
                                 ),
                               ],
