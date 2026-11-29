@@ -57,10 +57,7 @@ class _CheckoutViewState extends State<CheckoutView> {
     final selectedSlot = appState.selectedSlot;
 
     return PlaceholderScreenScaffold(
-      screenNumber: 8,
       title: 'Checkout e Resumo',
-      description:
-          'Consolida o cartão sintético da reserva no topo, forma de pagamento preferencial e regras transparentes de cancelamento.',
       primaryActionLabel: 'Confirmar agendamento',
       primaryRoute: AppRoutes.confirmationSuccess,
       primaryIcon: Icons.check_circle_outline_rounded,

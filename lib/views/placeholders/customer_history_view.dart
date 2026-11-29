@@ -83,10 +83,7 @@ class _CustomerHistoryViewState extends State<CustomerHistoryView> {
     final items = _applyFilter(appState.appointments);
 
     return PlaceholderScreenScaffold(
-      screenNumber: 12,
       title: 'Histórico de Reservas',
-      description:
-          'Registro cronológico das reservas com atalho "Reagendar em 1 toque", cancelamento sem penalidades ocultas e avaliação do atendimento.',
       primaryActionLabel: 'Agendar novo serviço',
       primaryRoute: AppRoutes.catalogServices,
       secondaryActionLabel: 'Avaliar atendimento',

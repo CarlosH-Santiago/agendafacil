@@ -1,39 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
-import '../../widgets/slot_filter_chip.dart';
-import 'placeholder_screen_scaffold.dart';
 
-/// Tela 4 — Perfil e Alternância de Modo (Cliente ↔ Prestador).
-///
-/// Permite gerenciar dados básicos da conta, converter visita em cadastro
-/// completo e comutar instantaneamente entre a Visão do Cliente e o Painel do Prestador.
+const _profileHighlight = Color(0xFFEAF2FF);
+
+/// Mostra a conta e permite alternar entre as jornadas do AgendaFácil.
 class ProfileSwitchView extends StatelessWidget {
-  /// Cria a tela [ProfileSwitchView].
   const ProfileSwitchView({super.key});
 
-  void _switchProfile(
-    BuildContext context,
-    AppState appState,
-    UserProfile target,
-  ) {
-    HapticFeedback.selectionClick();
-    appState.alternarPerfil(target);
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          duration: const Duration(seconds: 2),
-          content: Text(
-            target == UserProfile.prestador
-                ? 'Painel do Prestador ativado.'
-                : 'Visão do Cliente ativada.',
-          ),
-        ),
-      );
+  void _openHome(BuildContext context) {
+    AppStateScope.read(context).alternarPerfil(UserProfile.cliente);
+    final navigator = Navigator.of(context);
+    var foundHome = false;
+    navigator.popUntil((route) {
+      foundHome = route.settings.name == AppRoutes.homeCustomer;
+      return foundHome || route.isFirst;
+    });
+    if (!foundHome) {
+      navigator.pushReplacementNamed(AppRoutes.homeCustomer);
+    }
+  }
+
+  void _openProvider(BuildContext context) {
+    AppStateScope.read(context).alternarPerfil(UserProfile.prestador);
+    Navigator.of(context).pushNamed(AppRoutes.providerTimeline);
   }
 
   @override
@@ -41,189 +33,215 @@ class ProfileSwitchView extends StatelessWidget {
     final appState = AppStateScope.of(context);
     final textTheme = Theme.of(context).textTheme;
     final isProvider = appState.activeProfile == UserProfile.prestador;
+    final initials = appState.userName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((word) => word.isNotEmpty)
+        .take(2)
+        .map((word) => word.characters.first.toUpperCase())
+        .join();
+    final accountLabel = appState.isGuest
+        ? 'Entre com e-mail para acessar sua conta'
+        : (appState.userEmail.isEmpty
+            ? 'Conta de demonstração'
+            : appState.userEmail);
 
-    return PlaceholderScreenScaffold(
-      screenNumber: 4,
-      title: 'Perfil e Alternância de Modo',
-      description:
-          'Comutação bilateral instantânea entre Visão do Cliente e Painel do Prestador, além da gestão progressiva da conta.',
-      primaryActionLabel: isProvider
-          ? 'Abrir Painel do Prestador'
-          : 'Alternar para Painel do Prestador',
-      primaryRoute: AppRoutes.providerTimeline,
-      onPrimaryAction: () {
-        if (!isProvider) {
-          appState.alternarPerfil(UserProfile.prestador);
-        }
-        Navigator.of(context).pushNamed(AppRoutes.providerTimeline);
-      },
-      secondaryActionLabel:
-          isProvider ? 'Voltar para Visão do Cliente' : 'Trocar conta / Login',
-      secondaryRoute:
-          isProvider ? AppRoutes.homeCustomer : AppRoutes.login,
-      onSecondaryAction: () {
-        if (isProvider) {
-          appState.alternarPerfil(UserProfile.cliente);
-          Navigator.of(context).pushNamedAndRemoveUntil(
-            AppRoutes.homeCustomer,
-            (route) => false,
-          );
-        } else {
-          Navigator.of(context).pushNamed(AppRoutes.login);
-        }
-      },
-      bodyContent: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spacingSm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        radius: 26,
-                        backgroundColor: AppColors.primaryContainer,
-                        foregroundColor: AppColors.primaryDark,
-                        child: Icon(
-                          isProvider
-                              ? Icons.storefront_rounded
-                              : Icons.person_rounded,
-                          size: 26,
-                        ),
+    void openReservations() {
+      Navigator.of(context).pushNamed(AppRoutes.customerHistory);
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Perfil'),
+        leading: BackButton(
+          color: AppColors.primaryDark,
+          onPressed: () => _openHome(context),
+        ),
+      ),
+      body: SafeArea(
+        bottom: false,
+        child: ListView(
+          padding: const EdgeInsets.all(AppDimensions.screenPadding),
+          children: [
+            _ProfileCard(
+              leading: Text(
+                initials,
+                style: textTheme.titleLarge?.copyWith(
+                  color: AppColors.primaryDark,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              title: appState.userName,
+              subtitle: accountLabel,
+              titleStyle: textTheme.titleLarge,
+              subtitleStyle: textTheme.bodyMedium,
+              minRowHeight: 56,
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.login),
+            ),
+            const SizedBox(height: AppDimensions.spacingSm),
+            Text('Modo de uso', style: textTheme.titleLarge),
+            const SizedBox(height: AppDimensions.spacingSm),
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: _profileHighlight,
+                borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(AppDimensions.spacingSm),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      isProvider ? 'Painel do prestador' : 'Visão do cliente',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w600,
                       ),
-                      const SizedBox(width: AppDimensions.spacingSm),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              appState.userName,
-                              style: textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              appState.isGuest
-                                  ? 'Acesso rápido como visitante'
-                                  : (appState.userEmail.isEmpty
-                                      ? 'Conta conectada'
-                                      : appState.userEmail),
-                              style: textTheme.bodyMedium,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (appState.isGuest) ...[
-                    const SizedBox(height: AppDimensions.spacingSm),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.warningContainer,
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.controlRadius,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.info_outline_rounded,
-                            color: AppColors.warningForeground,
-                            size: 20,
-                          ),
-                          const SizedBox(width: AppDimensions.spacingXs),
-                          Expanded(
-                            child: Text(
-                              'Você está navegando sem cadastro. Entre com e-mail quando quiser salvar preferências.',
-                              style: textTheme.bodySmall?.copyWith(
-                                color: AppColors.warningForeground,
-                              ),
-                            ),
-                          ),
-                        ],
+                    ),
+                    const SizedBox(height: AppDimensions.spacingXs),
+                    Text(
+                      isProvider
+                          ? 'Gerencie sua agenda e suas políticas.'
+                          : 'Busque serviços e acompanhe suas reservas.',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.onSurface,
                       ),
                     ),
                   ],
-                ],
+                ),
               ),
             ),
+            const SizedBox(height: AppDimensions.spacingSm),
+            _ProfileCard(
+              leading: Icon(
+                isProvider
+                    ? Icons.home_outlined
+                    : Icons.calendar_month_outlined,
+                size: 20,
+              ),
+              title: isProvider ? 'Visão do cliente' : 'Painel do prestador',
+              subtitle: isProvider
+                  ? 'Volte à busca de serviços'
+                  : 'Gerencie sua agenda e suas políticas',
+              showChevron: true,
+              onTap: isProvider
+                  ? () => _openHome(context)
+                  : () => _openProvider(context),
+            ),
+            const SizedBox(height: AppDimensions.spacingSm),
+            _ProfileCard(
+              leading: const Icon(Icons.list_alt_outlined, size: 20),
+              title: 'Minhas reservas',
+              subtitle: 'Veja próximos horários e histórico',
+              showChevron: true,
+              onTap: openReservations,
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBar(
+        height: 72,
+        selectedIndex: 2,
+        backgroundColor: AppColors.surface,
+        indicatorColor: _profileHighlight,
+        onDestinationSelected: (index) {
+          switch (index) {
+            case 0:
+              _openHome(context);
+              break;
+            case 1:
+              openReservations();
+              break;
+          }
+        },
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            label: 'Início',
           ),
-          const SizedBox(height: AppDimensions.spacingSm),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(AppDimensions.spacingSm),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Modo de visualização do aplicativo',
-                    style: textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Altere em um toque para testar o fluxo do cliente ou a agenda do profissional.',
-                    style: textTheme.bodyMedium,
-                  ),
-                  const SizedBox(height: AppDimensions.spacingSm),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: Text(
-                      isProvider ? 'Painel do Prestador' : 'Visão do Cliente',
-                      style: textTheme.titleMedium,
-                    ),
-                    subtitle: Text(
-                      isProvider
-                          ? 'Exibindo linha do tempo vertical e regras'
-                          : 'Exibindo busca de serviços e agendamentos',
-                      style: textTheme.bodySmall,
-                    ),
-                    value: isProvider,
-                    onChanged: (enabled) => _switchProfile(
-                      context,
-                      appState,
-                      enabled ? UserProfile.prestador : UserProfile.cliente,
-                    ),
-                  ),
-                  const SizedBox(height: AppDimensions.spacingXs),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: AgendaFilterChip(
-                          label: 'Visão do Cliente',
-                          icon: Icons.person_outline_rounded,
-                          selected: !isProvider,
-                          onTap: () => _switchProfile(
-                            context,
-                            appState,
-                            UserProfile.cliente,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: AppDimensions.spacingXs),
-                      Expanded(
-                        child: AgendaFilterChip(
-                          label: 'Painel do Prestador',
-                          icon: Icons.storefront_outlined,
-                          selected: isProvider,
-                          onTap: () => _switchProfile(
-                            context,
-                            appState,
-                            UserProfile.prestador,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
+          NavigationDestination(
+            icon: Icon(Icons.list_alt_outlined),
+            label: 'Reservas',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            label: 'Perfil',
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _ProfileCard extends StatelessWidget {
+  const _ProfileCard({
+    required this.leading,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.titleStyle,
+    this.subtitleStyle,
+    this.minRowHeight = AppDimensions.minTouchTarget,
+    this.showChevron = false,
+  });
+
+  final Widget leading;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final TextStyle? titleStyle;
+  final TextStyle? subtitleStyle;
+  final double minRowHeight;
+  final bool showChevron;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppDimensions.spacingSm),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: minRowHeight),
+            child: Row(
+              children: [
+                Container(
+                  width: AppDimensions.minTouchTarget,
+                  height: AppDimensions.minTouchTarget,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryContainer,
+                    borderRadius: BorderRadius.circular(
+                      AppDimensions.controlRadius,
+                    ),
+                  ),
+                  child: IconTheme.merge(
+                    data: const IconThemeData(color: AppColors.primaryDark),
+                    child: leading,
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: titleStyle ?? textTheme.titleMedium),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: subtitleStyle ?? textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                if (showChevron) ...[
+                  const SizedBox(width: AppDimensions.spacingXs),
+                  const Icon(Icons.chevron_right, color: AppColors.primaryDark),
+                ],
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -47,10 +47,7 @@ class _AppointmentStatusViewState extends State<AppointmentStatusView> {
     final textTheme = Theme.of(context).textTheme;
 
     return PlaceholderScreenScaffold(
-      screenNumber: 11,
       title: 'Controle de Status',
-      description:
-          'Semáforo operacional para o profissional iniciar, concluir ou cancelar o atendimento em um toque.',
       primaryActionLabel: 'Voltar à agenda do prestador',
       primaryRoute: AppRoutes.providerTimeline,
       secondaryActionLabel: 'Configurar regras da agenda',

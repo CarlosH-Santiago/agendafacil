@@ -118,11 +118,10 @@ class AppState extends ChangeNotifier {
         periodo: DayPeriod.tarde,
         status: SlotStatus.ocupado,
       ),
-      TimeSlotModel(
+      const TimeSlotModel(
         hora: '15:00',
         periodo: DayPeriod.tarde,
-        status: SlotStatus.emReservaTemporaria,
-        reservaExpiraEm: hoje.add(const Duration(minutes: 5)),
+        status: SlotStatus.disponivel,
       ),
       const TimeSlotModel(
         hora: '16:00',
@@ -223,7 +222,7 @@ class AppState extends ChangeNotifier {
   String _searchQuery = '';
   ServiceCategory? _selectedCategory;
   ServiceModel? _selectedService;
-  String? _selectedSlot = '15:00';
+  String? _selectedSlot;
   late DateTime _selectedDate;
   int _janelaCancelamentoHoras = 2;
   int _toleranciaAtrasoMinutos = 15;
@@ -293,8 +292,11 @@ class AppState extends ChangeNotifier {
       UnmodifiableListView(_appointments);
 
   /// Serviços filtrados em tempo real pela categoria e pelo termo de busca.
-  List<ServiceModel> get filteredServices {
-    final query = _searchQuery.trim().toLowerCase();
+  List<ServiceModel> get filteredServices => servicesMatching(_searchQuery);
+
+  /// Aplica a categoria compartilhada e o termo de busca da tela atual.
+  List<ServiceModel> servicesMatching(String searchTerm) {
+    final query = searchTerm.trim().toLowerCase();
     return _services.where((service) {
       final matchesCategory =
           _selectedCategory == null || service.categoria == _selectedCategory;
@@ -428,8 +430,10 @@ class AppState extends ChangeNotifier {
 
   /// Atualiza a data escolhida para o atendimento com base em [data].
   void selecionarData(DateTime data) {
-    _selectedDate = DateTime(data.year, data.month, data.day);
-    notifyListeners();
+    final day = DateTime(data.year, data.month, data.day);
+    if (_selectedDate == day) return;
+    _selectedDate = day;
+    liberarReservaTemporaria();
   }
 
   /// Cria e confirma um novo agendamento ocupando o horário selecionado.

@@ -53,10 +53,7 @@ class _ProviderSettingsRulesViewState extends State<ProviderSettingsRulesView> {
     final textTheme = Theme.of(context).textTheme;
 
     return PlaceholderScreenScaffold(
-      screenNumber: 14,
       title: 'Regras e Políticas',
-      description:
-          'Painel para definir janela de cancelamento gratuito, tolerância máxima de atraso e dias de funcionamento da agenda.',
       primaryActionLabel: 'Salvar e voltar à agenda',
       primaryRoute: AppRoutes.providerTimeline,
       primaryIcon: Icons.check_rounded,

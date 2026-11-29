@@ -7,20 +7,14 @@ import '../../widgets/primary_cta_button.dart';
 
 /// Estrutura reutilizável para as telas modulares (Telas 4 a 14).
 ///
-/// Padroniza `AppBar` com retorno explícito e atalho para a Home, cartão de
-/// rastreabilidade (Tela, Dev responsável e Branch Git), margem lateral de
-/// 16 dp, prevenção de overflow e barra inferior na Zona do Polegar.
+/// Reúne cabeçalho, conteúdo rolável e ação principal no rodapé.
 class PlaceholderScreenScaffold extends StatelessWidget {
   /// Cria um esqueleto funcional padronizado para as telas 4 a 14.
   const PlaceholderScreenScaffold({
     super.key,
-    required this.screenNumber,
     required this.title,
-    required this.description,
     required this.primaryActionLabel,
-    required this.primaryRoute,
-    this.assignedDev,
-    this.gitBranch,
+    this.primaryRoute,
     this.primaryIcon = Icons.arrow_forward_rounded,
     this.primaryEnabled = true,
     this.secondaryActionLabel,
@@ -30,31 +24,23 @@ class PlaceholderScreenScaffold extends StatelessWidget {
     this.onPrimaryAction,
     this.onSecondaryAction,
     this.onBackPressed,
+    this.showHomeShortcut = true,
   }) : assert(
           bodyContent == null || slivers == null,
           'Forneça apenas bodyContent ou slivers, nunca ambos simultaneamente.',
         );
 
-  /// Número identificador da tela no fluxo oficial (4 a 14).
-  final int screenNumber;
-
   /// Título exibido na `AppBar` e no contexto da tela.
   final String title;
-
-  /// Orientação objetiva sobre o papel funcional da tela no módulo.
-  final String description;
-
-  /// Desenvolvedor responsável conforme a Matriz 4.4 do Manual.
-  final String? assignedDev;
-
-  /// Branch Git designada para o desenvolvimento desta tela.
-  final String? gitBranch;
 
   /// Rótulo do botão principal de avanço ancorado na Zona do Polegar.
   final String primaryActionLabel;
 
   /// Rota de destino padrão do botão principal.
-  final String primaryRoute;
+  final String? primaryRoute;
+
+  /// Permite ocultar o atalho quando a Home está fora do fluxo ativo.
+  final bool showHomeShortcut;
 
   /// Ícone exibido no botão principal do rodapé.
   final IconData primaryIcon;
@@ -93,7 +79,9 @@ class PlaceholderScreenScaffold extends StatelessWidget {
     if (navigator.canPop()) {
       navigator.pop();
     } else {
-      navigator.pushReplacementNamed(AppRoutes.homeCustomer);
+      navigator.pushReplacementNamed(
+        showHomeShortcut ? AppRoutes.homeCustomer : AppRoutes.catalogServices,
+      );
     }
   }
 
@@ -104,7 +92,9 @@ class PlaceholderScreenScaffold extends StatelessWidget {
       onPrimaryAction!();
       return;
     }
-    Navigator.of(context).pushNamed(primaryRoute);
+    if (primaryRoute case final route?) {
+      Navigator.of(context).pushNamed(route);
+    }
   }
 
   void _handleSecondary(BuildContext context) {
@@ -120,27 +110,14 @@ class PlaceholderScreenScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final descriptor = AppRouter.descriptorFor(screenNumber);
-    final resolvedDev = assignedDev ?? descriptor?.assignedDev ?? 'Equipe';
-    final resolvedBranch = gitBranch ?? descriptor?.gitBranch ?? 'dev';
-
-    final metadataBanner = _PlaceholderMetadataBanner(
-      screenNumber: screenNumber,
-      title: title,
-      assignedDev: resolvedDev,
-      gitBranch: resolvedBranch,
-      description: description,
-    );
-
-    final secondaryButton =
-        secondaryActionLabel != null &&
-                (secondaryRoute != null || onSecondaryAction != null)
-            ? PrimaryCtaButton(
-                label: secondaryActionLabel!,
-                isOutlined: true,
-                onPressed: () => _handleSecondary(context),
-              )
-            : null;
+    final secondaryButton = secondaryActionLabel != null &&
+            (secondaryRoute != null || onSecondaryAction != null)
+        ? PrimaryCtaButton(
+            label: secondaryActionLabel!,
+            isOutlined: true,
+            onPressed: () => _handleSecondary(context),
+          )
+        : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -154,42 +131,35 @@ class PlaceholderScreenScaffold extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         title: Text(
-          'Tela $screenNumber • $title',
+          title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Voltar para Home',
-            constraints: const BoxConstraints(
-              minWidth: AppDimensions.minTouchTarget,
-              minHeight: AppDimensions.minTouchTarget,
-            ),
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                AppRoutes.homeCustomer,
-                (route) => false,
-              );
-            },
-            icon: const Icon(Icons.home_outlined),
-          ),
-          const SizedBox(width: AppDimensions.spacingXs),
-        ],
+        actions: showHomeShortcut
+            ? [
+                IconButton(
+                  tooltip: 'Voltar para Home',
+                  constraints: const BoxConstraints(
+                    minWidth: AppDimensions.minTouchTarget,
+                    minHeight: AppDimensions.minTouchTarget,
+                  ),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.of(context).pushNamedAndRemoveUntil(
+                      AppRoutes.homeCustomer,
+                      (route) => false,
+                    );
+                  },
+                  icon: const Icon(Icons.home_outlined),
+                ),
+                const SizedBox(width: AppDimensions.spacingXs),
+              ]
+            : null,
       ),
       body: SafeArea(
         child: slivers != null
             ? CustomScrollView(
                 slivers: [
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppDimensions.screenPadding,
-                      AppDimensions.spacingXs,
-                      AppDimensions.screenPadding,
-                      AppDimensions.spacingSm,
-                    ),
-                    sliver: SliverToBoxAdapter(child: metadataBanner),
-                  ),
                   ...slivers!,
                   if (secondaryButton != null)
                     SliverPadding(
@@ -212,11 +182,7 @@ class PlaceholderScreenScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    metadataBanner,
-                    if (bodyContent != null) ...[
-                      const SizedBox(height: AppDimensions.spacingSm),
-                      bodyContent!,
-                    ],
+                    if (bodyContent != null) bodyContent!,
                     if (secondaryButton != null) ...[
                       const SizedBox(height: AppDimensions.spacingMd),
                       secondaryButton,
@@ -231,123 +197,6 @@ class PlaceholderScreenScaffold extends StatelessWidget {
           icon: primaryIcon,
           onPressed: primaryEnabled ? () => _handlePrimary(context) : null,
         ),
-      ),
-    );
-  }
-}
-
-class _PlaceholderMetadataBanner extends StatelessWidget {
-  const _PlaceholderMetadataBanner({
-    required this.screenNumber,
-    required this.title,
-    required this.assignedDev,
-    required this.gitBranch,
-    required this.description,
-  });
-
-  final int screenNumber;
-  final String title;
-  final String assignedDev;
-  final String gitBranch;
-  final String description;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Container(
-      padding: const EdgeInsets.all(AppDimensions.spacingSm),
-      decoration: BoxDecoration(
-        color: AppColors.primaryContainer,
-        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-        border: Border.all(
-          color: AppColors.primary.withAlpha(64),
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Wrap(
-            spacing: AppDimensions.spacingXs,
-            runSpacing: AppDimensions.spacingXs,
-            children: [
-              _MetadataPill(
-                icon: Icons.layers_outlined,
-                label: 'Tela $screenNumber',
-                isPrimary: true,
-              ),
-              _MetadataPill(
-                icon: Icons.person_outline_rounded,
-                label: assignedDev,
-              ),
-              _MetadataPill(
-                icon: Icons.account_tree_outlined,
-                label: gitBranch,
-              ),
-            ],
-          ),
-          const SizedBox(height: AppDimensions.spacingXs),
-          Text(
-            title,
-            style: textTheme.titleMedium?.copyWith(
-              color: AppColors.primaryDark,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: textTheme.bodyMedium?.copyWith(
-              color: AppColors.onSurface,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _MetadataPill extends StatelessWidget {
-  const _MetadataPill({
-    required this.icon,
-    required this.label,
-    this.isPrimary = false,
-  });
-
-  final IconData icon;
-  final String label;
-  final bool isPrimary;
-
-  @override
-  Widget build(BuildContext context) {
-    final background = isPrimary ? AppColors.primary : AppColors.surface;
-    final foreground = isPrimary ? Colors.white : AppColors.primaryDark;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(999),
-        border: isPrimary ? null : Border.all(color: AppColors.outline),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: foreground),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: foreground,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }

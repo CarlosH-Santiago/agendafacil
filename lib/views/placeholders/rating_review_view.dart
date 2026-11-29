@@ -63,10 +63,7 @@ class _RatingReviewViewState extends State<RatingReviewView> {
     }
 
     return PlaceholderScreenScaffold(
-      screenNumber: 13,
       title: 'Avaliação do Serviço',
-      description:
-          'Coleta simplificada de feedback em escala de 1 a 5 estrelas com campo opcional para depoimento rápido.',
       primaryActionLabel: 'Enviar avaliação',
       primaryRoute: AppRoutes.customerHistory,
       primaryIcon: Icons.send_rounded,

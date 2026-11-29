@@ -32,10 +32,7 @@ class ProviderTimelineView extends StatelessWidget {
         .fold<double>(0, (sum, item) => sum + item.valor);
 
     return PlaceholderScreenScaffold(
-      screenNumber: 10,
       title: 'Agenda do Prestador',
-      description:
-          'Linha do tempo vertical em retrato (CustomScrollView com Slivers) exibindo a sequência de atendimentos e semáforo de status.',
       primaryActionLabel: 'Controlar status do atendimento',
       primaryRoute: AppRoutes.appointmentStatus,
       secondaryActionLabel: 'Regras e políticas da agenda',
