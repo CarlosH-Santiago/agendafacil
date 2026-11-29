@@ -3,18 +3,21 @@ import 'package:flutter/services.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
+import '../../state/app_state.dart';
 import '../../widgets/primary_cta_button.dart';
 
-/// Estrutura reutilizável para as telas modulares (Telas 4 a 14).
+/// Estrutura reutilizável para as telas modulares do fluxo de atendimento.
 ///
-/// Reúne cabeçalho, conteúdo rolável e ação principal no rodapé.
+/// Padroniza `AppBar` com retorno explícito, margem lateral de 16 dp, prevenção
+/// de overflow e barra inferior ancorada na Zona do Polegar. Exibe rótulo
+/// numérico apenas quando o modo de visualização de teste está ativado.
 class PlaceholderScreenScaffold extends StatelessWidget {
-  /// Cria um esqueleto funcional padronizado para as telas 4 a 14.
+  /// Cria um esqueleto funcional padronizado para as telas do fluxo.
   const PlaceholderScreenScaffold({
     super.key,
     required this.title,
     required this.primaryActionLabel,
-    this.primaryRoute,
+    required this.primaryRoute,
     this.primaryIcon = Icons.arrow_forward_rounded,
     this.primaryEnabled = true,
     this.secondaryActionLabel,
@@ -30,8 +33,14 @@ class PlaceholderScreenScaffold extends StatelessWidget {
           'Forneça apenas bodyContent ou slivers, nunca ambos simultaneamente.',
         );
 
-  /// Título exibido na `AppBar` e no contexto da tela.
+  /// Número identificador da tela utilizado exclusivamente em visualização de teste.
+  final int screenNumber;
+
+  /// Título exibido na `AppBar` da tela.
   final String title;
+
+  /// Descrição funcional exibida somente no modo de visualização de teste.
+  final String description;
 
   /// Rótulo do botão principal de avanço ancorado na Zona do Polegar.
   final String primaryActionLabel;
@@ -57,7 +66,7 @@ class PlaceholderScreenScaffold extends StatelessWidget {
   /// Conteúdo interativo principal em telas baseadas em `SingleChildScrollView`.
   final Widget? bodyContent;
 
-  /// Lista opcional de slivers para telas em `CustomScrollView` (ex.: Tela 10).
+  /// Lista opcional de slivers para telas em `CustomScrollView`.
   final List<Widget>? slivers;
 
   /// Callback executado ao pressionar o CTA principal em vez da navegação padrão.
@@ -110,14 +119,25 @@ class PlaceholderScreenScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final secondaryButton = secondaryActionLabel != null &&
-            (secondaryRoute != null || onSecondaryAction != null)
-        ? PrimaryCtaButton(
-            label: secondaryActionLabel!,
-            isOutlined: true,
-            onPressed: () => _handleSecondary(context),
+    final isTestPreview = AppStateScope.of(context).isTestPreviewMode;
+
+    final testPreviewBanner = isTestPreview
+        ? _TestPreviewBanner(
+            screenNumber: screenNumber,
+            title: title,
+            description: description,
           )
         : null;
+
+    final secondaryButton =
+        secondaryActionLabel != null &&
+                (secondaryRoute != null || onSecondaryAction != null)
+            ? PrimaryCtaButton(
+                label: secondaryActionLabel!,
+                isOutlined: true,
+                onPressed: () => _handleSecondary(context),
+              )
+            : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -131,35 +151,29 @@ class PlaceholderScreenScaffold extends StatelessWidget {
           icon: const Icon(Icons.arrow_back_rounded),
         ),
         title: Text(
-          title,
+          isTestPreview ? 'Tela $screenNumber • $title' : title,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
-        actions: showHomeShortcut
-            ? [
-                IconButton(
-                  tooltip: 'Voltar para Home',
-                  constraints: const BoxConstraints(
-                    minWidth: AppDimensions.minTouchTarget,
-                    minHeight: AppDimensions.minTouchTarget,
-                  ),
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    Navigator.of(context).pushNamedAndRemoveUntil(
-                      AppRoutes.homeCustomer,
-                      (route) => false,
-                    );
-                  },
-                  icon: const Icon(Icons.home_outlined),
-                ),
-                const SizedBox(width: AppDimensions.spacingXs),
-              ]
-            : null,
       ),
       body: SafeArea(
         child: slivers != null
             ? CustomScrollView(
                 slivers: [
+                  if (testPreviewBanner != null)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppDimensions.screenPadding,
+                        AppDimensions.spacingXs,
+                        AppDimensions.screenPadding,
+                        AppDimensions.spacingSm,
+                      ),
+                      sliver: SliverToBoxAdapter(child: testPreviewBanner),
+                    )
+                  else
+                    const SliverPadding(
+                      padding: EdgeInsets.only(top: AppDimensions.spacingXs),
+                    ),
                   ...slivers!,
                   if (secondaryButton != null)
                     SliverPadding(
@@ -182,6 +196,10 @@ class PlaceholderScreenScaffold extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    if (testPreviewBanner != null) ...[
+                      testPreviewBanner,
+                      const SizedBox(height: AppDimensions.spacingSm),
+                    ],
                     if (bodyContent != null) bodyContent!,
                     if (secondaryButton != null) ...[
                       const SizedBox(height: AppDimensions.spacingMd),
@@ -197,6 +215,69 @@ class PlaceholderScreenScaffold extends StatelessWidget {
           icon: primaryIcon,
           onPressed: primaryEnabled ? () => _handlePrimary(context) : null,
         ),
+      ),
+    );
+  }
+}
+
+class _TestPreviewBanner extends StatelessWidget {
+  const _TestPreviewBanner({
+    required this.screenNumber,
+    required this.title,
+    required this.description,
+  });
+
+  final int screenNumber;
+  final String title;
+  final String description;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spacingSm),
+      decoration: BoxDecoration(
+        color: AppColors.primaryContainer,
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        border: Border.all(
+          color: AppColors.primary.withAlpha(64),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: AppColors.primary,
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              'Tela $screenNumber',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingXs),
+          Text(
+            title,
+            style: textTheme.titleMedium?.copyWith(
+              color: AppColors.primaryDark,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            description,
+            style: textTheme.bodyMedium?.copyWith(
+              color: AppColors.onSurface,
+            ),
+          ),
+        ],
       ),
     );
   }

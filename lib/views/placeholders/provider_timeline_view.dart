@@ -6,7 +6,6 @@ import '../../core/theme.dart';
 import '../../models/appointment_model.dart';
 import '../../state/app_state.dart';
 import '../../widgets/service_item_card.dart';
-import 'placeholder_screen_scaffold.dart';
 
 /// Tela 10 — Painel da Agenda do Prestador em Linha do Tempo Vertical.
 ///
@@ -22,8 +21,7 @@ class ProviderTimelineView extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final appointments = appState.appointments;
 
-    final activeCount =
-        appointments.where((apt) => apt.isAtivo).length;
+    final activeCount = appointments.where((apt) => apt.isAtivo).length;
     final completedCount = appointments
         .where((apt) => apt.status == AppointmentStatus.finalizado)
         .length;
@@ -31,91 +29,184 @@ class ProviderTimelineView extends StatelessWidget {
         .where((apt) => apt.status != AppointmentStatus.cancelado)
         .fold<double>(0, (sum, item) => sum + item.valor);
 
-    return PlaceholderScreenScaffold(
-      title: 'Agenda do Prestador',
-      primaryActionLabel: 'Controlar status do atendimento',
-      primaryRoute: AppRoutes.appointmentStatus,
-      secondaryActionLabel: 'Regras e políticas da agenda',
-      secondaryRoute: AppRoutes.providerSettingsRules,
-      slivers: [
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.screenPadding,
-          ),
-          sliver: SliverToBoxAdapter(
-            child: Card(
-              child: Padding(
-                padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Resumo operacional do dia',
-                      style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppDimensions.spacingXs),
-                    Wrap(
-                      spacing: AppDimensions.spacingXs,
-                      runSpacing: AppDimensions.spacingXs,
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: AppDimensions.screenPadding,
+        title: const Text(
+          'Agenda do Prestador',
+          style: TextStyle(color: AppColors.onSurface),
+        ),
+      ),
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            const SliverPadding(
+              padding: EdgeInsets.only(top: AppDimensions.spacingXs),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.screenPadding,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppDimensions.spacingSm),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _KpiChip(
-                          label: 'Ativos',
-                          value: '$activeCount',
-                          color: AppColors.primary,
+                        Text(
+                          'Resumo operacional do dia',
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        _KpiChip(
-                          label: 'Concluídos',
-                          value: '$completedCount',
-                          color: AppColors.success,
-                        ),
-                        _KpiChip(
-                          label: 'Previsto',
-                          value:
-                              'R\$ ${totalRevenue.toStringAsFixed(2).replaceAll('.', ',')}',
-                          color: AppColors.onSurface,
+                        const SizedBox(height: AppDimensions.spacingXs),
+                        Wrap(
+                          spacing: AppDimensions.spacingXs,
+                          runSpacing: AppDimensions.spacingXs,
+                          children: [
+                            _KpiChip(
+                              label: 'Ativos',
+                              value: '$activeCount',
+                              color: AppColors.primary,
+                            ),
+                            _KpiChip(
+                              label: 'Concluídos',
+                              value: '$completedCount',
+                              color: AppColors.success,
+                            ),
+                            _KpiChip(
+                              label: 'Previsto',
+                              value:
+                                  'R\$ ${totalRevenue.toStringAsFixed(2).replaceAll('.', ',')}',
+                              color: AppColors.onSurface,
+                            ),
+                          ],
                         ),
                       ],
                     ),
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
-        const SliverPadding(
-          padding: EdgeInsets.only(top: AppDimensions.spacingSm),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppDimensions.screenPadding,
-          ),
-          sliver: SliverList.separated(
-            itemCount: appointments.length,
-            separatorBuilder: (_, __) =>
-                const SizedBox(height: AppDimensions.spacingXs),
-            itemBuilder: (context, index) {
-              final apt = appointments[index];
-              return _TimelineEntryCard(
-                appointment: apt,
-                isLast: index == appointments.length - 1,
-                onTap: () {
-                  HapticFeedback.selectionClick();
-                  Navigator.of(context).pushNamed(
-                    AppRoutes.appointmentStatus,
-                    arguments: apt.id,
+            const SliverPadding(
+              padding: EdgeInsets.only(top: AppDimensions.spacingSm),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppDimensions.screenPadding,
+              ),
+              sliver: SliverList.separated(
+                itemCount: appointments.length,
+                separatorBuilder: (_, __) =>
+                    const SizedBox(height: AppDimensions.spacingXs),
+                itemBuilder: (context, index) {
+                  final apt = appointments[index];
+                  return _TimelineEntryCard(
+                    appointment: apt,
+                    isLast: index == appointments.length - 1,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.of(context).pushNamed(
+                        AppRoutes.appointmentStatus,
+                        arguments: apt.id,
+                      );
+                    },
+                    onStatusSelected: (newStatus) {
+                      HapticFeedback.selectionClick();
+                      appState.alterarStatusAgendamento(apt.id, newStatus);
+                    },
                   );
                 },
-                onStatusSelected: (newStatus) {
-                  HapticFeedback.selectionClick();
-                  appState.alterarStatusAgendamento(apt.id, newStatus);
-                },
-              );
-            },
-          ),
+              ),
+            ),
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppDimensions.screenPadding,
+                AppDimensions.spacingMd,
+                AppDimensions.screenPadding,
+                AppDimensions.spacingMd,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    Navigator.of(context).pushNamed(
+                      AppRoutes.providerSettingsRules,
+                    );
+                  },
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  icon: const Icon(Icons.tune_rounded),
+                  label: const Text('Regras e políticas da agenda'),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          indicatorColor: AppColors.secondaryContainer,
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const IconThemeData(color: AppColors.success);
+            }
+            return const IconThemeData(color: AppColors.onSurfaceVariant);
+          }),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const TextStyle(
+                color: AppColors.success,
+                fontWeight: FontWeight.w600,
+              );
+            }
+            return const TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: 2,
+          onDestinationSelected: (index) {
+            HapticFeedback.selectionClick();
+            switch (index) {
+              case 0:
+                Navigator.of(context).pushNamed(AppRoutes.homeCustomer);
+              case 1:
+                Navigator.of(context).pushNamed(AppRoutes.catalogServices);
+              case 2:
+                break;
+              case 3:
+                Navigator.of(context).pushNamed(AppRoutes.profileSwitch);
+            }
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Início',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.store_mall_directory_outlined),
+              selectedIcon: Icon(Icons.store_mall_directory_rounded),
+              label: 'Catálogo',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.calendar_today_outlined),
+              selectedIcon: Icon(Icons.calendar_today_rounded),
+              label: 'Agenda',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Perfil',
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

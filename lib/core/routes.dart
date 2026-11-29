@@ -73,57 +73,98 @@ abstract final class AppRoutes {
   static const String providerMetrics = providerSettingsRules;
 }
 
-/// Metadado descritivo de cada tela para rastreabilidade da Matriz 4.4 do Manual.
+/// Metadado descritivo de cada tela do aplicativo.
 class RouteDescriptor {
   /// Cria um descritor para o catálogo oficial de rotas.
   const RouteDescriptor({
     required this.screenNumber,
     required this.title,
     required this.routeName,
-    required this.assignedDev,
-    required this.gitBranch,
   });
 
   /// Número sequencial da tela (1 a 14).
   final int screenNumber;
 
-  /// Título oficial da tela conforme Seção 4 do Manual.
+  /// Nome legível da tela.
   final String title;
 
   /// Caminho da rota nomeada correspondente.
   final String routeName;
-
-  /// Desenvolvedor responsável conforme a Matriz 4.4 do Manual.
-  final String assignedDev;
-
-  /// Branch Git designada para a entrega da tela.
-  final String gitBranch;
 }
 
 /// Mapeamento centralizado de rotas nomeadas e transições do aplicativo.
 abstract final class AppRouter {
-  /// Telas disponíveis no fluxo de consulta e escolha de horário.
+  /// Lista ordenada das 14 telas oficiais do fluxo do aplicativo.
   static const List<RouteDescriptor> catalog = [
+    RouteDescriptor(
+      screenNumber: 1,
+      title: 'Splash Screen',
+      routeName: AppRoutes.splash,
+    ),
+    RouteDescriptor(
+      screenNumber: 2,
+      title: 'Login Progressivo',
+      routeName: AppRoutes.login,
+    ),
+    RouteDescriptor(
+      screenNumber: 3,
+      title: 'Home / Dashboard do Cliente',
+      routeName: AppRoutes.homeCustomer,
+    ),
+    RouteDescriptor(
+      screenNumber: 4,
+      title: 'Perfil e Alternância de Modo',
+      routeName: AppRoutes.profileSwitch,
+    ),
     RouteDescriptor(
       screenNumber: 5,
       title: 'Catálogo de Serviços',
       routeName: AppRoutes.catalogServices,
-      assignedDev: 'Dev 3',
-      gitBranch: 'feature/catalogo-grid',
     ),
     RouteDescriptor(
       screenNumber: 6,
       title: 'Detalhes do Profissional / Estúdio',
       routeName: AppRoutes.professionalDetail,
-      assignedDev: 'Dev 3',
-      gitBranch: 'feature/catalogo-grid',
     ),
     RouteDescriptor(
       screenNumber: 7,
       title: 'Seletor de Data e Grid de Horários',
       routeName: AppRoutes.slotSelector,
-      assignedDev: 'Dev 3',
-      gitBranch: 'feature/catalogo-grid',
+    ),
+    RouteDescriptor(
+      screenNumber: 8,
+      title: 'Checkout e Resumo da Reserva',
+      routeName: AppRoutes.checkout,
+    ),
+    RouteDescriptor(
+      screenNumber: 9,
+      title: 'Confirmação e Salvar na Agenda',
+      routeName: AppRoutes.confirmationSuccess,
+    ),
+    RouteDescriptor(
+      screenNumber: 10,
+      title: 'Painel da Agenda do Prestador',
+      routeName: AppRoutes.providerTimeline,
+    ),
+    RouteDescriptor(
+      screenNumber: 11,
+      title: 'Controle de Status do Atendimento',
+      routeName: AppRoutes.appointmentStatus,
+    ),
+    RouteDescriptor(
+      screenNumber: 12,
+      title: 'Histórico Unificado de Reservas',
+      routeName: AppRoutes.customerHistory,
+    ),
+    RouteDescriptor(
+      screenNumber: 13,
+      title: 'Avaliação do Serviço',
+      routeName: AppRoutes.ratingReview,
+    ),
+    RouteDescriptor(
+      screenNumber: 14,
+      title: 'Configuração de Regras e Políticas',
+      routeName: AppRoutes.providerSettingsRules,
     ),
   ];
 
