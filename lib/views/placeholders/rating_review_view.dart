@@ -5,7 +5,6 @@ import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../models/appointment_model.dart';
 import '../../state/app_state.dart';
-import 'placeholder_screen_scaffold.dart';
 
 /// Tela 13 — Avaliação do Serviço por Estrelas e Depoimento Opcional.
 ///
@@ -45,6 +44,31 @@ class _RatingReviewViewState extends State<RatingReviewView> {
     return appointments.first;
   }
 
+  void _submitReview(AppState appState, AppointmentModel target) {
+    HapticFeedback.selectionClick();
+    appState.registrarAvaliacao(
+      target.id,
+      _selectedStars,
+      _commentController.text,
+    );
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            'Avaliação de $_selectedStars estrela(s) registrada com sucesso!',
+          ),
+        ),
+      );
+    if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      Navigator.of(context).pushReplacementNamed(
+        AppRoutes.customerHistory,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
@@ -62,148 +86,214 @@ class _RatingReviewViewState extends State<RatingReviewView> {
       }
     }
 
-    return PlaceholderScreenScaffold(
-      screenNumber: 13,
-      title: 'Avaliação do Serviço',
-      description:
-          'Coleta simplificada de feedback em escala de 1 a 5 estrelas com campo opcional para depoimento rápido.',
-      primaryActionLabel: 'Enviar avaliação',
-      primaryRoute: AppRoutes.customerHistory,
-      primaryIcon: Icons.send_rounded,
-      primaryEnabled: target != null,
-      secondaryActionLabel: 'Voltar ao histórico',
-      secondaryRoute: AppRoutes.customerHistory,
-      onPrimaryAction: target == null
-          ? null
-          : () {
-              appState.registrarAvaliacao(
-                target.id,
-                _selectedStars,
-                _commentController.text,
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: AppDimensions.screenPadding,
+        title: const Text('Avaliação do Serviço'),
+        actions: [
+          IconButton(
+            tooltip: 'Início',
+            constraints: const BoxConstraints(
+              minWidth: AppDimensions.minTouchTarget,
+              minHeight: AppDimensions.minTouchTarget,
+            ),
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                AppRoutes.homeCustomer,
+                (route) => false,
               );
-              ScaffoldMessenger.of(context)
-                ..hideCurrentSnackBar()
-                ..showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'Avaliação de $_selectedStars estrela(s) registrada com sucesso!',
-                    ),
-                  ),
-                );
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-              } else {
-                Navigator.of(context).pushReplacementNamed(
-                  AppRoutes.customerHistory,
-                );
-              }
             },
-      bodyContent: target == null
-          ? const Card(
-              child: Padding(
-                padding: EdgeInsets.all(AppDimensions.spacingSm),
-                child: Text('Nenhum atendimento disponível para avaliação.'),
-              ),
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          target.servicoNome,
-                          style: textTheme.titleLarge,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Profissional Responsável: ${target.prestador}',
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Realizado em ${target.dataFormatada} às ${target.hora}',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
+            icon: const Icon(Icons.home_outlined),
+          ),
+          const SizedBox(width: AppDimensions.spacingXs),
+        ],
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(
+            AppDimensions.screenPadding,
+            AppDimensions.spacingXs,
+            AppDimensions.screenPadding,
+            AppDimensions.spacingMd,
+          ),
+          children: [
+            if (target == null)
+              const Card(
+                child: Padding(
+                  padding: EdgeInsets.all(AppDimensions.spacingSm),
+                  child: Text('Nenhum atendimento disponível para avaliação.'),
+                ),
+              )
+            else ...[
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingSm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        target.servicoNome,
+                        style: textTheme.titleLarge,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Profissional Responsável: ${target.prestador}',
+                        style: textTheme.bodyMedium,
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'Realizado em ${target.dataFormatada} às ${target.hora}',
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: AppDimensions.spacingSm),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Como foi sua experiência?',
-                          style: textTheme.titleMedium?.copyWith(
+              ),
+              const SizedBox(height: AppDimensions.spacingSm),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppDimensions.spacingSm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Como foi sua experiência?',
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: AppDimensions.spacingXs),
+                      Wrap(
+                        alignment: WrapAlignment.center,
+                        spacing: 4,
+                        children: List.generate(5, (index) {
+                          final starValue = index + 1;
+                          final isFilled = starValue <= _selectedStars;
+                          return IconButton(
+                            tooltip: '$starValue estrelas',
+                            constraints: const BoxConstraints(
+                              minWidth: AppDimensions.minTouchTarget,
+                              minHeight: AppDimensions.minTouchTarget,
+                            ),
+                            iconSize: 36,
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              setState(() {
+                                _selectedStars = starValue;
+                              });
+                            },
+                            icon: Icon(
+                              isFilled
+                                  ? Icons.star_rounded
+                                  : Icons.star_border_rounded,
+                              color: isFilled
+                                  ? AppColors.warning
+                                  : AppColors.onSurfaceVariant,
+                            ),
+                          );
+                        }),
+                      ),
+                      const SizedBox(height: 4),
+                      Center(
+                        child: Text(
+                          'Nota selecionada: $_selectedStars de 5 estrelas',
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: AppDimensions.spacingXs),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 4,
-                          children: List.generate(5, (index) {
-                            final starValue = index + 1;
-                            final isFilled = starValue <= _selectedStars;
-                            return IconButton(
-                              tooltip: '$starValue estrelas',
-                              constraints: const BoxConstraints(
-                                minWidth: AppDimensions.minTouchTarget,
-                                minHeight: AppDimensions.minTouchTarget,
-                              ),
-                              iconSize: 36,
-                              onPressed: () {
-                                HapticFeedback.selectionClick();
-                                setState(() {
-                                  _selectedStars = starValue;
-                                });
-                              },
-                              icon: Icon(
-                                isFilled
-                                    ? Icons.star_rounded
-                                    : Icons.star_border_rounded,
-                                color: isFilled
-                                    ? AppColors.warning
-                                    : AppColors.onSurfaceVariant,
-                              ),
-                            );
-                          }),
+                      ),
+                      const SizedBox(height: AppDimensions.spacingSm),
+                      TextFormField(
+                        controller: _commentController,
+                        maxLines: 3,
+                        textInputAction: TextInputAction.done,
+                        decoration: const InputDecoration(
+                          labelText: 'Comentário opcional',
+                          hintText:
+                              'Conte rapidamente o que você achou do atendimento...',
+                          alignLabelWithHint: true,
                         ),
-                        const SizedBox(height: 4),
-                        Center(
-                          child: Text(
-                            'Nota selecionada: $_selectedStars de 5 estrelas',
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.onSurface,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.spacingSm),
-                        TextFormField(
-                          controller: _commentController,
-                          maxLines: 3,
-                          textInputAction: TextInputAction.done,
-                          decoration: const InputDecoration(
-                            labelText: 'Comentário opcional',
-                            hintText:
-                                'Conte rapidamente o que você achou do atendimento...',
-                            alignLabelWithHint: true,
-                          ),
-                        ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
+              ),
+              const SizedBox(height: AppDimensions.spacingMd),
+              FilledButton.icon(
+                onPressed: () => _submitReview(appState, target),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
+                icon: const Icon(Icons.send_rounded),
+                label: const Text('Enviar avaliação'),
+              ),
+            ],
+          ],
+        ),
+      ),
+      bottomNavigationBar: NavigationBarTheme(
+        data: NavigationBarThemeData(
+          indicatorColor: AppColors.secondaryContainer,
+          iconTheme: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const IconThemeData(color: AppColors.success);
+            }
+            return const IconThemeData(color: AppColors.onSurfaceVariant);
+          }),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const TextStyle(
+                color: AppColors.success,
+                fontWeight: FontWeight.w600,
+              );
+            }
+            return const TextStyle(
+              color: AppColors.onSurfaceVariant,
+              fontWeight: FontWeight.w500,
+            );
+          }),
+        ),
+        child: NavigationBar(
+          selectedIndex: 2,
+          onDestinationSelected: (index) {
+            HapticFeedback.selectionClick();
+            switch (index) {
+              case 0:
+                Navigator.of(context).pushNamed(AppRoutes.homeCustomer);
+              case 1:
+                Navigator.of(context).pushNamed(AppRoutes.catalogServices);
+              case 2:
+                Navigator.of(context).pushNamed(AppRoutes.customerHistory);
+              case 3:
+                Navigator.of(context).pushNamed(AppRoutes.profileSwitch);
+            }
+          },
+          destinations: const [
+            NavigationDestination(
+              icon: Icon(Icons.home_outlined),
+              selectedIcon: Icon(Icons.home_rounded),
+              label: 'Início',
             ),
+            NavigationDestination(
+              icon: Icon(Icons.store_mall_directory_outlined),
+              selectedIcon: Icon(Icons.store_mall_directory_rounded),
+              label: 'Catálogo',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.history_rounded),
+              selectedIcon: Icon(Icons.history_rounded),
+              label: 'Histórico',
+            ),
+            NavigationDestination(
+              icon: Icon(Icons.person_outline_rounded),
+              selectedIcon: Icon(Icons.person_rounded),
+              label: 'Perfil',
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
