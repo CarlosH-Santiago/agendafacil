@@ -11,7 +11,7 @@ void main() {
 /// Widget raiz do aplicativo AgendaFácil (Tema 11).
 ///
 /// Fornece o [AppState] no topo da árvore de widgets via [AppStateScope] e
-/// configura o [MaterialApp] com Material 3 e as três telas do catálogo.
+/// configura o [MaterialApp] com Material 3 e todas as rotas oficiais.
 class AgendaFacilApp extends StatefulWidget {
   /// Cria a instância raiz [AgendaFacilApp].
   const AgendaFacilApp({
@@ -50,8 +50,7 @@ class _AgendaFacilAppState extends State<AgendaFacilApp> {
         title: 'AgendaFácil',
         debugShowCheckedModeBanner: false,
         theme: AppTheme.lightTheme,
-        initialRoute: widget.initialRoute ?? AppRoutes.catalogServices,
-        onGenerateInitialRoutes: AppRouter.initialRoutes,
+        initialRoute: widget.initialRoute ?? AppRoutes.splash,
         onGenerateRoute: AppRouter.onGenerateRoute,
       ),
     );

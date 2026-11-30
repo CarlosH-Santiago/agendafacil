@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 
 import 'package:flutter/material.dart';
@@ -122,50 +123,16 @@ class TimeSlotModel {
 
 /// Gerenciador de estado reativo em memória com dados simulados para o Demo Day.
 ///
-/// Mantém serviços, grade de horários com trava temporária, agendamentos,
-/// políticas do prestador e perfil bilateral (Cliente e Prestador).
+/// Mantém serviços, grade de horários por data com trava temporária de 5 min,
+/// agendamentos, políticas do prestador e perfil bilateral (Cliente e Prestador).
 class AppState extends ChangeNotifier {
+  /// Duração da trava temporária (Two-Phase Locking) ao selecionar um horário.
+  static const Duration lockDuration = Duration(minutes: 5);
+
   /// Inicializa o estado com catálogo, horários distribuídos nos três turnos e agendamentos.
   AppState() {
     final hoje = DateTime.now();
-    _selectedDate = DateTime(hoje.year, hoje.month, hoje.day);
-    _slots.addAll([
-      const TimeSlotModel(
-        hora: '09:00',
-        periodo: DayPeriod.manha,
-        status: SlotStatus.passado,
-      ),
-      const TimeSlotModel(
-        hora: '10:30',
-        periodo: DayPeriod.manha,
-        status: SlotStatus.disponivel,
-      ),
-      const TimeSlotModel(
-        hora: '14:00',
-        periodo: DayPeriod.tarde,
-        status: SlotStatus.ocupado,
-      ),
-      const TimeSlotModel(
-        hora: '15:00',
-        periodo: DayPeriod.tarde,
-        status: SlotStatus.disponivel,
-      ),
-      const TimeSlotModel(
-        hora: '16:00',
-        periodo: DayPeriod.tarde,
-        status: SlotStatus.disponivel,
-      ),
-      const TimeSlotModel(
-        hora: '17:30',
-        periodo: DayPeriod.tarde,
-        status: SlotStatus.disponivel,
-      ),
-      const TimeSlotModel(
-        hora: '19:00',
-        periodo: DayPeriod.noite,
-        status: SlotStatus.disponivel,
-      ),
-    ]);
+    _selectedDate = _normalizeDate(hoje);
     _appointments.addAll([
       AppointmentModel(
         id: 'apt-001',
@@ -176,6 +143,7 @@ class AppState extends ChangeNotifier {
         status: AppointmentStatus.confirmado,
         servicoNome: 'Corte Degradê + Barba',
         valor: 75.0,
+        duracaoMinutos: 60,
       ),
       AppointmentModel(
         id: 'apt-002',
@@ -186,8 +154,21 @@ class AppState extends ChangeNotifier {
         status: AppointmentStatus.finalizado,
         servicoNome: 'Limpeza de Pele Profunda',
         valor: 110.0,
+        duracaoMinutos: 50,
+      ),
+      AppointmentModel(
+        id: 'apt-003',
+        cliente: 'Rafael Costa',
+        prestador: 'Lucas Barbeiro • Studio Prime',
+        data: _selectedDate.add(const Duration(days: 1)),
+        hora: '10:30',
+        status: AppointmentStatus.confirmado,
+        servicoNome: 'Corte Degradê Navalhado',
+        valor: 45.0,
+        duracaoMinutos: 40,
       ),
     ]);
+    _slotsByDate[_selectedDate] = _buildSlotsForDate(_selectedDate);
     _selectedService = _services.first;
   }
 
@@ -200,6 +181,8 @@ class AppState extends ChangeNotifier {
       categoria: ServiceCategory.cabelo,
       descricao: 'Corte moderno com acabamento na navalha e lavagem rápida.',
       prestadorNome: 'Lucas Barbeiro • Studio Prime',
+      especialidade: 'Barbeiro',
+      totalAvaliacoes: 128,
     ),
     ServiceModel(
       id: 'srv-02',
@@ -209,6 +192,8 @@ class AppState extends ChangeNotifier {
       categoria: ServiceCategory.barba,
       descricao: 'Modelagem de barba, vapor de toalha quente e óleo hidratante.',
       prestadorNome: 'Lucas Barbeiro • Studio Prime',
+      especialidade: 'Barbeiro',
+      totalAvaliacoes: 96,
     ),
     ServiceModel(
       id: 'srv-03',
@@ -218,6 +203,8 @@ class AppState extends ChangeNotifier {
       categoria: ServiceCategory.cabelo,
       descricao: 'Pacote completo com corte personalizado e alinhamento de barba.',
       prestadorNome: 'Rafael Mendes • Studio Prime',
+      especialidade: 'Visagista',
+      totalAvaliacoes: 142,
     ),
     ServiceModel(
       id: 'srv-04',
@@ -227,6 +214,8 @@ class AppState extends ChangeNotifier {
       categoria: ServiceCategory.estetica,
       descricao: 'Higienização facial, extração suave e máscara calmante.',
       prestadorNome: 'Camila Estética • Studio Prime',
+      especialidade: 'Esteticista',
+      totalAvaliacoes: 84,
     ),
     ServiceModel(
       id: 'srv-05',
@@ -236,12 +225,15 @@ class AppState extends ChangeNotifier {
       categoria: ServiceCategory.estetica,
       descricao: 'Alinhamento natural respeitando a simetria facial.',
       prestadorNome: 'Camila Estética • Studio Prime',
+      especialidade: 'Designer de Sobrancelhas',
+      totalAvaliacoes: 115,
     ),
   ];
 
-  final List<TimeSlotModel> _slots = [];
+  final Map<DateTime, List<TimeSlotModel>> _slotsByDate = {};
   final List<AppointmentModel> _appointments = [];
 
+  Timer? _lockTimer;
   UserProfile _activeProfile = UserProfile.cliente;
   bool _isGuest = true;
   bool _isTestPreviewMode = false;
@@ -252,8 +244,26 @@ class AppState extends ChangeNotifier {
   ServiceModel? _selectedService;
   String? _selectedSlot;
   late DateTime _selectedDate;
+  bool _reservaExpirada = false;
+  String? _expiredSlotHora;
+  String _metodoPagamentoSelecionado = 'Pix';
+  AppointmentModel? _ultimoAgendamentoConfirmado;
+
   int _janelaCancelamentoHoras = 2;
   int _toleranciaAtrasoMinutos = 15;
+  final Set<String> _diasFuncionamento = {
+    'Seg',
+    'Ter',
+    'Qua',
+    'Qui',
+    'Sex',
+    'Sáb',
+  };
+  String _horarioExpediente = '09:00–18:00';
+
+  String? _providerFeedbackTitle;
+  String? _providerFeedbackSubtitle;
+  bool _providerFeedbackIsError = false;
 
   /// Conta de cliente pré-cadastrada para testes manuais e automatizados.
   static const TestAccount contaClienteTeste = TestAccount(
@@ -278,6 +288,121 @@ class AppState extends ChangeNotifier {
     contaClienteTeste,
     contaPrestadorTeste,
   ];
+
+  static DateTime _normalizeDate(DateTime date) =>
+      DateTime(date.year, date.month, date.day);
+
+  List<TimeSlotModel> _buildSlotsForDate(DateTime normalizedDate) {
+    final today = _normalizeDate(DateTime.now());
+    final isToday = normalizedDate == today;
+    final isPastDay = normalizedDate.isBefore(today);
+
+    final activeHoursOnDate = _appointments
+        .where(
+          (apt) =>
+              apt.isAtivo &&
+              _normalizeDate(apt.data) == normalizedDate,
+        )
+        .map((apt) => apt.hora)
+        .toSet();
+
+    SlotStatus statusFor(String hora, {SlotStatus defaultStatus = SlotStatus.disponivel}) {
+      if (isPastDay) return SlotStatus.passado;
+      if (activeHoursOnDate.contains(hora)) return SlotStatus.ocupado;
+      return defaultStatus;
+    }
+
+    if (isToday) {
+      return [
+        TimeSlotModel(
+          hora: '09:00',
+          periodo: DayPeriod.manha,
+          status: statusFor('09:00', defaultStatus: SlotStatus.passado),
+        ),
+        TimeSlotModel(
+          hora: '10:30',
+          periodo: DayPeriod.manha,
+          status: statusFor('10:30'),
+        ),
+        TimeSlotModel(
+          hora: '14:00',
+          periodo: DayPeriod.tarde,
+          status: statusFor('14:00', defaultStatus: SlotStatus.ocupado),
+        ),
+        TimeSlotModel(
+          hora: '15:00',
+          periodo: DayPeriod.tarde,
+          status: statusFor('15:00'),
+        ),
+        TimeSlotModel(
+          hora: '16:00',
+          periodo: DayPeriod.tarde,
+          status: statusFor('16:00'),
+        ),
+        TimeSlotModel(
+          hora: '17:30',
+          periodo: DayPeriod.tarde,
+          status: statusFor('17:30'),
+        ),
+        TimeSlotModel(
+          hora: '19:00',
+          periodo: DayPeriod.noite,
+          status: statusFor('19:00'),
+        ),
+      ];
+    }
+
+    return [
+      TimeSlotModel(
+        hora: '09:00',
+        periodo: DayPeriod.manha,
+        status: statusFor('09:00'),
+      ),
+      TimeSlotModel(
+        hora: '10:30',
+        periodo: DayPeriod.manha,
+        status: statusFor('10:30'),
+      ),
+      TimeSlotModel(
+        hora: '11:30',
+        periodo: DayPeriod.manha,
+        status: statusFor('11:30'),
+      ),
+      TimeSlotModel(
+        hora: '14:00',
+        periodo: DayPeriod.tarde,
+        status: statusFor('14:00'),
+      ),
+      TimeSlotModel(
+        hora: '15:00',
+        periodo: DayPeriod.tarde,
+        status: statusFor('15:00'),
+      ),
+      TimeSlotModel(
+        hora: '16:00',
+        periodo: DayPeriod.tarde,
+        status: statusFor('16:00'),
+      ),
+      TimeSlotModel(
+        hora: '17:30',
+        periodo: DayPeriod.tarde,
+        status: statusFor('17:30'),
+      ),
+      TimeSlotModel(
+        hora: '19:00',
+        periodo: DayPeriod.noite,
+        status: statusFor('19:00'),
+      ),
+    ];
+  }
+
+  List<TimeSlotModel> _slotsForDate(DateTime date) {
+    final normalized = _normalizeDate(date);
+    return _slotsByDate.putIfAbsent(
+      normalized,
+      () => _buildSlotsForDate(normalized),
+    );
+  }
 
   /// Perfil ativo no momento ([UserProfile.cliente] ou [UserProfile.prestador]).
   UserProfile get activeProfile => _activeProfile;
@@ -309,23 +434,52 @@ class AppState extends ChangeNotifier {
   /// Data selecionada para o novo agendamento.
   DateTime get selectedDate => _selectedDate;
 
+  /// Indica se a última trava temporária de 5 minutos expirou sem confirmação.
+  bool get reservaExpirada => _reservaExpirada;
+
+  /// Último horário que expirou por decurso de prazo, quando aplicável.
+  String? get expiredSlotHora => _expiredSlotHora;
+
+  /// Forma de pagamento selecionada no checkout.
+  String get metodoPagamentoSelecionado => _metodoPagamentoSelecionado;
+
+  /// Último agendamento consolidado nesta sessão.
+  AppointmentModel? get ultimoAgendamentoConfirmado =>
+      _ultimoAgendamentoConfirmado;
+
   /// Janela mínima em horas para cancelamento gratuito pelo cliente.
   int get janelaCancelamentoHoras => _janelaCancelamentoHoras;
 
   /// Tolerância máxima de atraso em minutos configurada pelo prestador.
   int get toleranciaAtrasoMinutos => _toleranciaAtrasoMinutos;
 
+  /// Dias da semana habilitados pelo prestador para atendimento.
+  UnmodifiableSetView<String> get diasFuncionamento =>
+      UnmodifiableSetView(_diasFuncionamento);
+
+  /// Horário de expediente configurado pelo prestador.
+  String get horarioExpediente => _horarioExpediente;
+
+  /// Título do banner contextual recente no painel do prestador.
+  String? get providerFeedbackTitle => _providerFeedbackTitle;
+
+  /// Subtítulo do banner contextual recente no painel do prestador.
+  String? get providerFeedbackSubtitle => _providerFeedbackSubtitle;
+
+  /// Indica se o banner contextual do prestador representa um cancelamento/erro.
+  bool get providerFeedbackIsError => _providerFeedbackIsError;
+
   /// Catálogo completo e imutável de serviços disponíveis.
   UnmodifiableListView<ServiceModel> get services =>
       UnmodifiableListView(_services);
 
-  /// Lista completa e imutável da grade de horários com seus respectivos estados.
+  /// Lista completa e imutável da grade de horários do dia selecionado.
   UnmodifiableListView<TimeSlotModel> get timeSlots =>
-      UnmodifiableListView(_slots);
+      UnmodifiableListView(_slotsForDate(_selectedDate));
 
   /// Lista de horários configurados excluindo horários passados para compatibilidade.
   List<String> get availableSlots => UnmodifiableListView(
-        _slots
+        _slotsForDate(_selectedDate)
             .where((slot) => slot.status != SlotStatus.passado)
             .map((slot) => slot.hora),
       );
@@ -334,12 +488,32 @@ class AppState extends ChangeNotifier {
   TimeSlotModel? get selectedSlotModel {
     final slotHora = _selectedSlot;
     if (slotHora == null) return null;
-    for (final slot in _slots) {
+    for (final slot in _slotsForDate(_selectedDate)) {
       if (slot.hora == slotHora) {
         return slot;
       }
     }
     return null;
+  }
+
+  /// Tempo restante da trava temporária ativa na data atual.
+  Duration? get tempoRestanteReserva {
+    final expiresAt = selectedSlotModel?.reservaExpiraEm;
+    if (expiresAt == null) return null;
+    final diff = expiresAt.difference(DateTime.now());
+    if (diff.isNegative) return Duration.zero;
+    return diff;
+  }
+
+  /// Tempo restante formatado como `M:SS` (ex.: `5:00` ou `4:59`).
+  String get tempoRestanteFormatado {
+    final remaining = tempoRestanteReserva;
+    if (remaining == null) return '5:00';
+    final totalSeconds =
+        (remaining.inMilliseconds / 1000).ceil().clamp(0, 300);
+    final minutes = totalSeconds ~/ 60;
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    return '$minutes:$seconds';
   }
 
   /// Lista completa de agendamentos registrados em memória.
@@ -377,11 +551,21 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// Retorna os horários filtrados pelo turno informado em [periodo].
+  /// Retorna os horários da data selecionada filtrados por [periodo].
   List<TimeSlotModel> slotsPorPeriodo(DayPeriod periodo) {
-    return _slots
+    return _slotsForDate(_selectedDate)
         .where((slot) => slot.periodo == periodo)
         .toList(growable: false);
+  }
+
+  /// Retorna o primeiro horário livre na data selecionada (ou próxima disponível).
+  String? get proximoHorarioDisponivelLabel {
+    for (final slot in _slotsForDate(_selectedDate)) {
+      if (slot.status == SlotStatus.disponivel) {
+        return slot.hora;
+      }
+    }
+    return null;
   }
 
   /// Alterna instantaneamente o perfil ativo entre Cliente e Prestador.
@@ -501,49 +685,93 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Define a forma de pagamento selecionada no checkout.
+  void selecionarMetodoPagamento(String metodo) {
+    if (_metodoPagamentoSelecionado == metodo) return;
+    _metodoPagamentoSelecionado = metodo;
+    notifyListeners();
+  }
+
+  void _clearLocksInSlots([String? specificHour]) {
+    for (final entry in _slotsByDate.entries) {
+      final list = entry.value;
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].status == SlotStatus.emReservaTemporaria &&
+            (specificHour == null || list[i].hora == specificHour)) {
+          list[i] = list[i].copyWith(
+            status: SlotStatus.disponivel,
+            clearReservaExpiraEm: true,
+          );
+        }
+      }
+    }
+  }
+
+  void _onLockTick(Timer timer) {
+    final expiresAt = selectedSlotModel?.reservaExpiraEm;
+    if (expiresAt == null) {
+      timer.cancel();
+      return;
+    }
+    if (!DateTime.now().isBefore(expiresAt)) {
+      expirarReservaTemporaria();
+    } else {
+      notifyListeners();
+    }
+  }
+
   /// Seleciona o [horario] informado aplicando trava temporária de cinco minutos.
   ///
   /// Ignora a operação se o horário não existir ou estiver indisponível.
   void selecionarHorario(String horario) {
-    final targetIndex = _slots.indexWhere((slot) => slot.hora == horario);
-    if (targetIndex == -1 || _slots[targetIndex].isIndisponivel) {
+    final slots = _slotsForDate(_selectedDate);
+    final targetIndex = slots.indexWhere((slot) => slot.hora == horario);
+    if (targetIndex == -1 || slots[targetIndex].isIndisponivel) {
       return;
     }
 
-    for (var i = 0; i < _slots.length; i++) {
-      if (_slots[i].status == SlotStatus.emReservaTemporaria) {
-        _slots[i] = _slots[i].copyWith(
-          status: SlotStatus.disponivel,
-          clearReservaExpiraEm: true,
-        );
-      }
-    }
+    _lockTimer?.cancel();
+    _reservaExpirada = false;
+    _expiredSlotHora = null;
+    _clearLocksInSlots();
 
-    _slots[targetIndex] = _slots[targetIndex].copyWith(
+    slots[targetIndex] = slots[targetIndex].copyWith(
       status: SlotStatus.emReservaTemporaria,
-      reservaExpiraEm: DateTime.now().add(const Duration(minutes: 5)),
+      reservaExpiraEm: DateTime.now().add(lockDuration),
     );
     _selectedSlot = horario;
+    _lockTimer = Timer.periodic(const Duration(seconds: 1), _onLockTick);
+    notifyListeners();
+  }
+
+  /// Expira a trava temporária ativa quando o prazo de cinco minutos termina.
+  void expirarReservaTemporaria() {
+    _lockTimer?.cancel();
+    _lockTimer = null;
+    final previousHour = _selectedSlot;
+    _clearLocksInSlots();
+    _selectedSlot = null;
+    _expiredSlotHora = previousHour;
+    _reservaExpirada = true;
     notifyListeners();
   }
 
   /// Libera qualquer trava temporária ativa e limpa a seleção de horário.
-  void liberarReservaTemporaria() {
-    for (var i = 0; i < _slots.length; i++) {
-      if (_slots[i].status == SlotStatus.emReservaTemporaria) {
-        _slots[i] = _slots[i].copyWith(
-          status: SlotStatus.disponivel,
-          clearReservaExpiraEm: true,
-        );
-      }
+  void liberarReservaTemporaria([String? horario]) {
+    _lockTimer?.cancel();
+    _lockTimer = null;
+    _clearLocksInSlots(horario);
+    if (horario == null || _selectedSlot == horario) {
+      _selectedSlot = null;
     }
-    _selectedSlot = null;
+    _reservaExpirada = false;
+    _expiredSlotHora = null;
     notifyListeners();
   }
 
   /// Atualiza a data escolhida para o atendimento com base em [data].
   void selecionarData(DateTime data) {
-    final day = DateTime(data.year, data.month, data.day);
+    final day = _normalizeDate(data);
     if (_selectedDate == day) return;
     _selectedDate = day;
     liberarReservaTemporaria();
@@ -551,11 +779,12 @@ class AppState extends ChangeNotifier {
 
   /// Cria e confirma um novo agendamento ocupando o horário selecionado.
   ///
-  /// Utiliza [servico] e [clienteNome] quando informados, ou os valores ativos
-  /// no estado. Retorna `null` se não houver horário válido selecionado.
+  /// Utiliza [servico], [clienteNome] e [metodoPagamento] quando informados,
+  /// ou os valores ativos no estado. Retorna `null` se não houver horário válido.
   AppointmentModel? confirmarAgendamento({
     ServiceModel? servico,
     String? clienteNome,
+    String? metodoPagamento,
   }) {
     final targetService = servico ?? _selectedService ?? _services.first;
     final slotHora = _selectedSlot;
@@ -563,30 +792,43 @@ class AppState extends ChangeNotifier {
       return null;
     }
 
-    final slotIndex = _slots.indexWhere((slot) => slot.hora == slotHora);
-    if (slotIndex != -1 && _slots[slotIndex].isIndisponivel) {
+    final slots = _slotsForDate(_selectedDate);
+    final slotIndex = slots.indexWhere((slot) => slot.hora == slotHora);
+    if (slotIndex != -1 && slots[slotIndex].isIndisponivel) {
       return null;
     }
 
+    _lockTimer?.cancel();
+    _lockTimer = null;
+    _reservaExpirada = false;
+    _expiredSlotHora = null;
+
     if (slotIndex != -1) {
-      _slots[slotIndex] = _slots[slotIndex].copyWith(
+      slots[slotIndex] = slots[slotIndex].copyWith(
         status: SlotStatus.ocupado,
         clearReservaExpiraEm: true,
       );
     }
 
+    final resolvedClient = clienteNome ??
+        (_isGuest ? 'Visitante' : _userName);
+    final resolvedPayment = metodoPagamento ?? _metodoPagamentoSelecionado;
+
     final newAppointment = AppointmentModel(
       id: 'apt-${DateTime.now().millisecondsSinceEpoch}',
-      cliente: clienteNome ?? _userName,
+      cliente: resolvedClient,
       prestador: targetService.prestadorNome,
       data: _selectedDate,
       hora: slotHora,
       status: AppointmentStatus.confirmado,
       servicoNome: targetService.nome,
       valor: targetService.preco,
+      metodoPagamento: resolvedPayment,
+      duracaoMinutos: targetService.duracaoMinutos,
     );
 
     _appointments.insert(0, newAppointment);
+    _ultimoAgendamentoConfirmado = newAppointment;
     _selectedSlot = null;
     notifyListeners();
     return newAppointment;
@@ -594,8 +836,8 @@ class AppState extends ChangeNotifier {
 
   /// Altera o status do agendamento [appointmentId] para [novoStatus].
   ///
-  /// Quando [novoStatus] for [AppointmentStatus.cancelado] e a data coincidir
-  /// com [selectedDate], libera o horário ocupado correspondente na grade.
+  /// Quando [novoStatus] for [AppointmentStatus.cancelado], libera o horário
+  /// correspondente na data exata do agendamento.
   void alterarStatusAgendamento(
     String appointmentId,
     AppointmentStatus novoStatus,
@@ -607,13 +849,12 @@ class AppState extends ChangeNotifier {
     _appointments[index] = target.copyWith(status: novoStatus);
 
     if (novoStatus == AppointmentStatus.cancelado) {
-      final sameDate = target.data.year == _selectedDate.year &&
-          target.data.month == _selectedDate.month &&
-          target.data.day == _selectedDate.day;
-      if (sameDate) {
-        final slotIndex = _slots.indexWhere((slot) => slot.hora == target.hora);
-        if (slotIndex != -1 && _slots[slotIndex].status == SlotStatus.ocupado) {
-          _slots[slotIndex] = _slots[slotIndex].copyWith(
+      final targetDate = _normalizeDate(target.data);
+      final slots = _slotsByDate[targetDate];
+      if (slots != null) {
+        final slotIndex = slots.indexWhere((slot) => slot.hora == target.hora);
+        if (slotIndex != -1 && slots[slotIndex].status == SlotStatus.ocupado) {
+          slots[slotIndex] = slots[slotIndex].copyWith(
             status: SlotStatus.disponivel,
             clearReservaExpiraEm: true,
           );
@@ -621,6 +862,27 @@ class AppState extends ChangeNotifier {
       }
     }
 
+    notifyListeners();
+  }
+
+  /// Registra um aviso contextual exibido no topo da agenda do prestador.
+  void setProviderFeedback({
+    required String title,
+    required String subtitle,
+    bool isError = false,
+  }) {
+    _providerFeedbackTitle = title;
+    _providerFeedbackSubtitle = subtitle;
+    _providerFeedbackIsError = isError;
+    notifyListeners();
+  }
+
+  /// Limpa o aviso contextual do painel do prestador.
+  void clearProviderFeedback() {
+    if (_providerFeedbackTitle == null) return;
+    _providerFeedbackTitle = null;
+    _providerFeedbackSubtitle = null;
+    _providerFeedbackIsError = false;
     notifyListeners();
   }
 
@@ -665,15 +927,16 @@ class AppState extends ChangeNotifier {
 
     _selectedService = matchedService;
 
+    final slots = _slotsForDate(_selectedDate);
     TimeSlotModel? targetSlot;
-    for (final slot in _slots) {
+    for (final slot in slots) {
       if (slot.status == SlotStatus.disponivel) {
         targetSlot = slot;
         break;
       }
     }
     if (targetSlot == null && _selectedSlot != null) {
-      for (final slot in _slots) {
+      for (final slot in slots) {
         if (slot.hora == _selectedSlot && slot.isDisponivelParaClique) {
           targetSlot = slot;
           break;
@@ -690,10 +953,12 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
-  /// Atualiza as políticas operacionais do prestador com [janelaHoras] e [toleranciaMinutos].
+  /// Atualiza as políticas operacionais do prestador em memória.
   void atualizarRegrasPrestador({
     int? janelaHoras,
     int? toleranciaMinutos,
+    Set<String>? diasFuncionamento,
+    String? horarioExpediente,
   }) {
     var changed = false;
     if (janelaHoras != null &&
@@ -708,10 +973,27 @@ class AppState extends ChangeNotifier {
       _toleranciaAtrasoMinutos = toleranciaMinutos;
       changed = true;
     }
+    if (diasFuncionamento != null &&
+        diasFuncionamento.isNotEmpty &&
+        !_setsEqual(_diasFuncionamento, diasFuncionamento)) {
+      _diasFuncionamento
+        ..clear()
+        ..addAll(diasFuncionamento);
+      changed = true;
+    }
+    if (horarioExpediente != null &&
+        horarioExpediente.isNotEmpty &&
+        horarioExpediente != _horarioExpediente) {
+      _horarioExpediente = horarioExpediente;
+      changed = true;
+    }
     if (changed) {
       notifyListeners();
     }
   }
+
+  bool _setsEqual(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
 
   /// Registra a avaliação em [estrelas] e o [comentario] para [appointmentId].
   void registrarAvaliacao(
@@ -728,6 +1010,12 @@ class AppState extends ChangeNotifier {
       comentarioAvaliacao: comentario.trim(),
     );
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _lockTimer?.cancel();
+    super.dispose();
   }
 }
 

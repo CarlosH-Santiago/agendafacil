@@ -193,12 +193,12 @@ class TimeSlotChip extends StatelessWidget {
           child: AnimatedContainer(
             duration: AppDurations.instantFeedback,
             constraints: const BoxConstraints(
-              minWidth: AppDimensions.minTouchTarget,
+              minWidth: 84,
               minHeight: AppDimensions.minTouchTarget,
             ),
             padding: const EdgeInsets.symmetric(
-              horizontal: 14,
-              vertical: 10,
+              horizontal: 12,
+              vertical: 8,
             ),
             decoration: BoxDecoration(
               color: backgroundColor,
@@ -218,7 +218,7 @@ class TimeSlotChip extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: hourColor,
-                    fontSize: 16,
+                    fontSize: 15,
                     fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
                     decoration:
                         isDisabled ? TextDecoration.lineThrough : null,

@@ -7,8 +7,8 @@ import '../widgets/primary_cta_button.dart';
 
 /// Tela 1 — Boas-vindas com identidade visual da marca e acesso ao Login.
 ///
-/// Utiliza tipografia Display de 24 sp em negrito, margem lateral de 16 dp,
-/// rolagem adaptativa contra overflow e ação principal ancorada na Zona do Polegar.
+/// Apresenta identidade leve em fundo off-white anti-fadiga, ilustração
+/// conceitual de calendário e ação principal ancorada na Zona do Polegar.
 class SplashView extends StatefulWidget {
   /// Cria a tela inicial [SplashView].
   const SplashView({super.key});
@@ -28,14 +28,14 @@ class _SplashViewState extends State<SplashView>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 450),
+      duration: const Duration(milliseconds: 420),
     );
     _fadeAnimation = CurvedAnimation(
       parent: _controller,
       curve: Curves.easeOut,
     );
     _slideAnimation = Tween<Offset>(
-      begin: const Offset(0, 0.05),
+      begin: const Offset(0, 0.04),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
@@ -62,20 +62,17 @@ class _SplashViewState extends State<SplashView>
     final textTheme = Theme.of(context).textTheme;
 
     return Scaffold(
-      backgroundColor: AppColors.primary,
+      backgroundColor: AppColors.background,
       body: SafeArea(
         bottom: false,
         child: LayoutBuilder(
           builder: (context, constraints) {
             return SingleChildScrollView(
-              padding: const EdgeInsets.symmetric(
-                horizontal: AppDimensions.screenPadding,
-                vertical: AppDimensions.spacingMd,
-              ),
+              padding: const EdgeInsets.all(AppDimensions.screenPadding),
               child: ConstrainedBox(
                 constraints: BoxConstraints(
                   minHeight: (constraints.maxHeight -
-                          (AppDimensions.spacingMd * 2))
+                          (AppDimensions.screenPadding * 2))
                       .clamp(0.0, double.infinity),
                 ),
                 child: FadeTransition(
@@ -86,54 +83,48 @@ class _SplashViewState extends State<SplashView>
                       mainAxisAlignment: MainAxisAlignment.center,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            width: 72,
-                            height: 72,
-                            decoration: BoxDecoration(
-                              color: Colors.white.withAlpha(36),
-                              borderRadius: BorderRadius.circular(
-                                AppDimensions.cardRadius,
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: AppColors.primaryDark,
+                                borderRadius: BorderRadius.circular(
+                                  AppDimensions.controlRadius,
+                                ),
                               ),
-                              border: Border.all(
-                                color: Colors.white.withAlpha(72),
+                              child: const Icon(
+                                Icons.calendar_month_rounded,
+                                color: Colors.white,
+                                size: 24,
                               ),
                             ),
-                            child: const Icon(
-                              Icons.calendar_month_rounded,
-                              size: 38,
-                              color: Colors.white,
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                'AgendaFácil',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: textTheme.titleLarge?.copyWith(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
                             ),
-                          ),
+                          ],
                         ),
                         const SizedBox(height: AppDimensions.spacingMd),
+                        const _CalendarIllustrationCard(),
+                        const SizedBox(height: AppDimensions.spacingMd),
                         Text(
-                          'AgendaFácil',
-                          style: textTheme.headlineMedium?.copyWith(
-                            color: Colors.white,
-                            fontSize: 24,
-                            fontWeight: FontWeight.w700,
-                            height: 32 / 24,
-                          ),
+                          'Seu próximo horário começa aqui.',
+                          style: textTheme.headlineMedium,
                         ),
                         const SizedBox(height: AppDimensions.spacingXs),
                         Text(
-                          'Agende serviços em menos de 45 segundos e gerencie atendimentos sem atrito.',
-                          style: textTheme.titleMedium?.copyWith(
-                            color: Colors.white.withAlpha(240),
-                            fontWeight: FontWeight.w400,
-                          ),
-                        ),
-                        const SizedBox(height: AppDimensions.spacingMd),
-                        const _SplashHighlightPill(
-                          icon: Icons.touch_app_rounded,
-                          label: 'Horários livres com reserva imediata',
-                        ),
-                        const SizedBox(height: AppDimensions.spacingSm),
-                        const _SplashHighlightPill(
-                          icon: Icons.swap_horiz_rounded,
-                          label: 'Experiência bilateral para cliente e prestador',
+                          'Encontre serviços perto de você e escolha o melhor horário para a sua rotina.',
+                          style: textTheme.bodyMedium,
                         ),
                       ],
                     ),
@@ -145,65 +136,111 @@ class _SplashViewState extends State<SplashView>
         ),
       ),
       bottomNavigationBar: ThumbZoneBottomBar(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            PrimaryCtaButton(
-              label: 'Começar',
-              icon: Icons.arrow_forward_rounded,
-              onPressed: _handleStart,
-            ),
-            const SizedBox(height: AppDimensions.spacingXs),
-            Text(
-              'Tema 11 • Agendamento de Serviços e Gestão de Atendimentos',
-              textAlign: TextAlign.center,
-              style: textTheme.bodySmall,
-            ),
-          ],
+        child: PrimaryCtaButton(
+          label: 'Começar',
+          onPressed: _handleStart,
         ),
       ),
     );
   }
 }
 
-class _SplashHighlightPill extends StatelessWidget {
-  const _SplashHighlightPill({
-    required this.icon,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String label;
+class _CalendarIllustrationCard extends StatelessWidget {
+  const _CalendarIllustrationCard();
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppDimensions.spacingSm,
-        vertical: 12,
-      ),
+      padding: const EdgeInsets.all(AppDimensions.spacingMd),
       decoration: BoxDecoration(
-        color: Colors.white.withAlpha(28),
-        borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
-        border: Border.all(color: Colors.white.withAlpha(48)),
+        color: AppColors.primaryContainer,
+        borderRadius: BorderRadius.circular(20),
       ),
-      child: Row(
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
         children: [
-          Icon(icon, color: Colors.white, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+          Container(
+            width: 200,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+              border: Border.all(color: AppColors.outline),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 36,
+                  decoration: const BoxDecoration(
+                    color: AppColors.primaryDark,
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(AppDimensions.cardRadius - 1),
+                    ),
+                  ),
+                ),
+                const Padding(
+                  padding: EdgeInsets.all(14),
+                  child: Column(
+                    children: [
+                      _CalendarMockRow(activeIndex: -1),
+                      SizedBox(height: 8),
+                      _CalendarMockRow(activeIndex: 1),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Positioned(
+            right: 8,
+            bottom: -6,
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: AppColors.secondaryContainer,
+                borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+                border: Border.all(color: AppColors.surface, width: 2),
+              ),
+              child: const Icon(
+                Icons.check_rounded,
+                color: AppColors.successForeground,
+                size: 22,
               ),
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+class _CalendarMockRow extends StatelessWidget {
+  const _CalendarMockRow({required this.activeIndex});
+
+  final int activeIndex;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: List.generate(4, (index) {
+        final isSelected = index == activeIndex;
+        return Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: isSelected
+                ? AppColors.primary
+                : const Color(0xFFEAF2FF),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: isSelected
+              ? const Icon(Icons.check_rounded, color: Colors.white, size: 16)
+              : null,
+        );
+      }),
     );
   }
 }

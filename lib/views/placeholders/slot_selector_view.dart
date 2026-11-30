@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' hide DayPeriod;
 import 'package:flutter/services.dart';
 
+import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
 import '../../widgets/slot_filter_chip.dart';
@@ -8,8 +9,9 @@ import 'placeholder_screen_scaffold.dart';
 
 /// Tela 7 — Seletor de Data e Grade de Horários por Turnos.
 ///
-/// Organiza os horários em Manhã, Tarde e Noite com alvos >= 48x48 dp,
-/// bloqueia horários ocupados ou passados e mantém a seleção nesta tela.
+/// Organiza horários em Manhã, Tarde e Noite com alvos >= 48x48 dp,
+/// bloqueia horários passados/ocupados e inicia trava temporária de 5 minutos
+/// antes de avançar para o Checkout (Tela 8).
 class SlotSelectorView extends StatelessWidget {
   /// Cria a tela [SlotSelectorView].
   const SlotSelectorView({super.key});
@@ -22,6 +24,21 @@ class SlotSelectorView extends StatelessWidget {
     'Sex',
     'Sáb',
     'Dom',
+  ];
+
+  static const List<String> _monthNames = [
+    'Janeiro',
+    'Fevereiro',
+    'Março',
+    'Abril',
+    'Maio',
+    'Junho',
+    'Julho',
+    'Agosto',
+    'Setembro',
+    'Outubro',
+    'Novembro',
+    'Dezembro',
   ];
 
   String _dayLabel(DateTime date, DateTime today) {
@@ -56,6 +73,8 @@ class SlotSelectorView extends StatelessWidget {
       7,
       (index) => today.add(Duration(days: index)),
     );
+    final selectedMonthTitle =
+        '${_monthNames[appState.selectedDate.month - 1]} de ${appState.selectedDate.year}';
 
     return PopScope<void>(
       onPopInvokedWithResult: (didPop, _) {
@@ -64,21 +83,19 @@ class SlotSelectorView extends StatelessWidget {
         }
       },
       child: PlaceholderScreenScaffold(
-        title: 'Seleção de Horário',
-        primaryActionLabel: 'Concluir seleção',
+        screenNumber: 7,
+        title: 'Escolher horário',
+        description:
+            'Seletor de data e grade ergonômica de horários (48x48 dp) com trava temporária de 5 minutos.',
+        primaryActionLabel: selectedSlot != null
+            ? 'Continuar com ${selectedSlot.hora}'
+            : 'Escolha um horário',
+        primaryRoute: AppRoutes.checkout,
         primaryEnabled: selectedSlot != null,
-        showHomeShortcut: false,
+        showHomeShortcut: true,
         onPrimaryAction: () {
-          final slot = appState.selectedSlotModel;
-          if (slot == null) return;
-          final date = appState.selectedDate;
-          ScaffoldMessenger.of(context)
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(
-              content: Text(
-                'Seleção concluída: ${date.day}/${date.month} às ${slot.hora}.',
-              ),
-            ));
+          if (appState.selectedSlotModel == null) return;
+          Navigator.of(context).pushNamed(AppRoutes.checkout);
         },
         bodyContent: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -86,33 +103,19 @@ class SlotSelectorView extends StatelessWidget {
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            service.nome,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Profissional Responsável: ${service.prestadorNome}',
-                            style: textTheme.bodySmall,
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            'Duração: ${service.duracaoFormatada} • ${service.precoFormatado}',
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
+                    Text(
+                      service.nome,
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${service.prestadorNome} · ${service.duracaoFormatada} · ${service.precoFormatado}',
+                      style: textTheme.bodyMedium,
                     ),
                   ],
                 ),
@@ -120,9 +123,10 @@ class SlotSelectorView extends StatelessWidget {
             ),
             const SizedBox(height: AppDimensions.spacingSm),
             Text(
-              'Escolha o dia',
-              style:
-                  textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              selectedMonthTitle,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: AppDimensions.spacingXs),
             SingleChildScrollView(
@@ -151,83 +155,14 @@ class SlotSelectorView extends StatelessWidget {
                 }).toList(growable: false),
               ),
             ),
-            const SizedBox(height: AppDimensions.spacingSm),
-            if (selectedSlot != null && selectedSlot.isReservadoTemporariamente)
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppDimensions.spacingSm,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryContainer,
-                  borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-                  border: Border.all(color: AppColors.primary),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.lock_clock_rounded,
-                      color: AppColors.primaryDark,
-                    ),
-                    const SizedBox(width: AppDimensions.spacingXs),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Horário selecionado',
-                            style: textTheme.bodyLarge?.copyWith(
-                              color: AppColors.primaryDark,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          Text(
-                            'Você escolheu ${selectedSlot.hora} para o dia selecionado.',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.primaryDark,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: () {
-                        HapticFeedback.selectionClick();
-                        appState.liberarReservaTemporaria();
-                      },
-                      child: const Text('Liberar'),
-                    ),
-                  ],
-                ),
-              )
-            else
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: AppColors.warningContainer,
-                  borderRadius:
-                      BorderRadius.circular(AppDimensions.controlRadius),
-                  border: Border.all(color: AppColors.outline),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.touch_app_outlined,
-                      color: AppColors.warningForeground,
-                    ),
-                    const SizedBox(width: AppDimensions.spacingXs),
-                    Expanded(
-                      child: Text(
-                        'Selecione um horário livre para concluir a escolha.',
-                        style: textTheme.bodySmall?.copyWith(
-                          color: AppColors.warningForeground,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            const SizedBox(height: AppDimensions.spacingXs),
+            Text(
+              'Disponibilidade em tempo real',
+              style: textTheme.bodySmall?.copyWith(
+                color: AppColors.primaryDark,
+                fontWeight: FontWeight.w600,
               ),
+            ),
             const SizedBox(height: AppDimensions.spacingSm),
             ...DayPeriod.values.map((period) {
               final periodSlots = appState.slotsPorPeriodo(period);
@@ -278,6 +213,86 @@ class SlotSelectorView extends StatelessWidget {
                 ),
               );
             }),
+            Text(
+              'Horários em cinza já estão ocupados ou passaram.',
+              style: textTheme.bodySmall,
+            ),
+            const SizedBox(height: AppDimensions.spacingSm),
+            if (selectedSlot != null && selectedSlot.isReservadoTemporariamente)
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: AppDimensions.spacingSm,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.warningContainer,
+                  borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+                  border: Border.all(color: AppColors.warning),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.lock_clock_rounded,
+                      color: AppColors.warningForeground,
+                    ),
+                    const SizedBox(width: AppDimensions.spacingXs),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${selectedSlot.hora} reservado para você por ${appState.tempoRestanteFormatado}',
+                            style: textTheme.bodyLarge?.copyWith(
+                              color: AppColors.warningForeground,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            'Conclua a reserva antes que o horário seja liberado.',
+                            style: textTheme.bodySmall?.copyWith(
+                              color: AppColors.onSurface,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        appState.liberarReservaTemporaria();
+                      },
+                      child: const Text('Liberar'),
+                    ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF2FF),
+                  borderRadius:
+                      BorderRadius.circular(AppDimensions.controlRadius),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.touch_app_outlined,
+                      color: AppColors.primaryDark,
+                    ),
+                    const SizedBox(width: AppDimensions.spacingXs),
+                    Expanded(
+                      child: Text(
+                        'Selecione um horário livre para ativar sua reserva temporária.',
+                        style: textTheme.bodySmall?.copyWith(
+                          color: AppColors.primaryDark,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),

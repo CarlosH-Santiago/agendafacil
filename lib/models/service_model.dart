@@ -23,6 +23,8 @@ class ServiceModel {
     this.prestadorNome = 'Studio Prime',
     this.avaliacao = 4.9,
     this.enderecoEstudio = 'Av. Paulista, 1000 • Sala 12',
+    this.especialidade = 'Especialista',
+    this.totalAvaliacoes = 128,
   });
 
   /// Identificador único do serviço.
@@ -52,6 +54,12 @@ class ServiceModel {
   /// Endereço físico do estúdio ou estabelecimento prestador.
   final String enderecoEstudio;
 
+  /// Especialidade exibida no perfil do prestador.
+  final String especialidade;
+
+  /// Quantidade total de avaliações validadas do estabelecimento.
+  final int totalAvaliacoes;
+
   /// Preço formatado no padrão brasileiro (ex.: `R$ 45,00`).
   String get precoFormatado =>
       'R\$ ${preco.toStringAsFixed(2).replaceAll('.', ',')}';
@@ -70,6 +78,8 @@ class ServiceModel {
     String? prestadorNome,
     double? avaliacao,
     String? enderecoEstudio,
+    String? especialidade,
+    int? totalAvaliacoes,
   }) {
     return ServiceModel(
       id: id ?? this.id,
@@ -81,6 +91,8 @@ class ServiceModel {
       prestadorNome: prestadorNome ?? this.prestadorNome,
       avaliacao: avaliacao ?? this.avaliacao,
       enderecoEstudio: enderecoEstudio ?? this.enderecoEstudio,
+      especialidade: especialidade ?? this.especialidade,
+      totalAvaliacoes: totalAvaliacoes ?? this.totalAvaliacoes,
     );
   }
 }

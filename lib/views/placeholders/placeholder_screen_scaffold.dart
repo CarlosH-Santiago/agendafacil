@@ -17,7 +17,9 @@ class PlaceholderScreenScaffold extends StatelessWidget {
     super.key,
     required this.title,
     required this.primaryActionLabel,
-    required this.primaryRoute,
+    this.primaryRoute,
+    this.screenNumber,
+    this.description,
     this.primaryIcon = Icons.arrow_forward_rounded,
     this.primaryEnabled = true,
     this.secondaryActionLabel,
@@ -28,19 +30,21 @@ class PlaceholderScreenScaffold extends StatelessWidget {
     this.onSecondaryAction,
     this.onBackPressed,
     this.showHomeShortcut = true,
+    this.showBackButton = true,
+    this.bottomBarWidget,
   }) : assert(
           bodyContent == null || slivers == null,
           'Forneça apenas bodyContent ou slivers, nunca ambos simultaneamente.',
         );
 
   /// Número identificador da tela utilizado exclusivamente em visualização de teste.
-  final int screenNumber;
+  final int? screenNumber;
 
   /// Título exibido na `AppBar` da tela.
   final String title;
 
   /// Descrição funcional exibida somente no modo de visualização de teste.
-  final String description;
+  final String? description;
 
   /// Rótulo do botão principal de avanço ancorado na Zona do Polegar.
   final String primaryActionLabel;
@@ -50,6 +54,12 @@ class PlaceholderScreenScaffold extends StatelessWidget {
 
   /// Permite ocultar o atalho quando a Home está fora do fluxo ativo.
   final bool showHomeShortcut;
+
+  /// Define se o botão explícito de voltar é exibido no topo esquerdo.
+  final bool showBackButton;
+
+  /// Conteúdo customizado opcional para a [ThumbZoneBottomBar].
+  final Widget? bottomBarWidget;
 
   /// Ícone exibido no botão principal do rodapé.
   final IconData primaryIcon;
@@ -119,19 +129,21 @@ class PlaceholderScreenScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTestPreview = AppStateScope.of(context).isTestPreviewMode;
+    final isTestPreview =
+        AppStateScope.of(context).isTestPreviewMode && screenNumber != null;
 
     final testPreviewBanner = isTestPreview
         ? _TestPreviewBanner(
-            screenNumber: screenNumber,
+            screenNumber: screenNumber!,
             title: title,
-            description: description,
+            description: description ?? '',
           )
         : null;
 
     final secondaryButton =
         secondaryActionLabel != null &&
-                (secondaryRoute != null || onSecondaryAction != null)
+                (secondaryRoute != null || onSecondaryAction != null) &&
+                bottomBarWidget == null
             ? PrimaryCtaButton(
                 label: secondaryActionLabel!,
                 isOutlined: true,
@@ -141,15 +153,19 @@ class PlaceholderScreenScaffold extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Voltar',
-          constraints: const BoxConstraints(
-            minWidth: AppDimensions.minTouchTarget,
-            minHeight: AppDimensions.minTouchTarget,
-          ),
-          onPressed: () => _handleBack(context),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
+        automaticallyImplyLeading: showBackButton,
+        leading: showBackButton
+            ? IconButton(
+                tooltip: 'Voltar',
+                constraints: const BoxConstraints(
+                  minWidth: AppDimensions.minTouchTarget,
+                  minHeight: AppDimensions.minTouchTarget,
+                ),
+                onPressed: () => _handleBack(context),
+                icon: const Icon(Icons.arrow_back_rounded),
+              )
+            : null,
+        titleSpacing: showBackButton ? 0 : AppDimensions.screenPadding,
         title: Text(
           isTestPreview ? 'Tela $screenNumber • $title' : title,
           maxLines: 1,
@@ -210,11 +226,12 @@ class PlaceholderScreenScaffold extends StatelessWidget {
               ),
       ),
       bottomNavigationBar: ThumbZoneBottomBar(
-        child: PrimaryCtaButton(
-          label: primaryActionLabel,
-          icon: primaryIcon,
-          onPressed: primaryEnabled ? () => _handlePrimary(context) : null,
-        ),
+        child: bottomBarWidget ??
+            PrimaryCtaButton(
+              label: primaryActionLabel,
+              icon: primaryIcon,
+              onPressed: primaryEnabled ? () => _handlePrimary(context) : null,
+            ),
       ),
     );
   }
@@ -270,13 +287,15 @@ class _TestPreviewBanner extends StatelessWidget {
               fontWeight: FontWeight.w600,
             ),
           ),
-          const SizedBox(height: 4),
-          Text(
-            description,
-            style: textTheme.bodyMedium?.copyWith(
-              color: AppColors.onSurface,
+          if (description.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Text(
+              description,
+              style: textTheme.bodyMedium?.copyWith(
+                color: AppColors.onSurface,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

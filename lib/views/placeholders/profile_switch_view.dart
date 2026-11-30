@@ -1,23 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/agenda_bottom_nav.dart';
 import '../../widgets/primary_cta_button.dart';
-import '../../widgets/slot_filter_chip.dart';
 
+/// Tela 4 — Perfil e Alternância Instantânea de Modo (Cliente ⇄ Prestador).
+///
+/// Exibe dados da conta atual, opção de identificação progressiva para
+/// visitantes e chave limpa para comutar entre a Visão do Cliente e o Painel
+/// do Prestador sem perda de contexto.
 class ProfileSwitchView extends StatelessWidget {
+  /// Cria a tela [ProfileSwitchView].
   const ProfileSwitchView({super.key});
-
-  void _handleBack(BuildContext context) {
-    HapticFeedback.selectionClick();
-    final navigator = Navigator.of(context);
-    if (navigator.canPop()) {
-      navigator.pop();
-    } else {
-      navigator.pushReplacementNamed(AppRoutes.homeCustomer);
-    }
-  }
 
   void _switchProfile(
     BuildContext context,
@@ -83,7 +80,7 @@ class ProfileSwitchView extends StatelessWidget {
                   textInputAction: TextInputAction.done,
                   decoration: const InputDecoration(
                     labelText: 'Seu e-mail',
-                    hintText: 'nome@exemplo.com',
+                    hintText: 'voce@exemplo.com',
                     prefixIcon: Icon(Icons.email_outlined),
                   ),
                   validator: (value) {
@@ -131,6 +128,8 @@ class ProfileSwitchView extends StatelessWidget {
     final appState = AppStateScope.of(context);
     final textTheme = Theme.of(context).textTheme;
     final isProvider = appState.activeProfile == UserProfile.prestador;
+    final canPop = Navigator.of(context).canPop();
+
     final initials = appState.userName
         .trim()
         .split(RegExp(r'\s+'))
@@ -139,43 +138,16 @@ class ProfileSwitchView extends StatelessWidget {
         .map((word) => word.characters.first.toUpperCase())
         .join();
     final accountLabel = appState.isGuest
-        ? 'Entre com e-mail para acessar sua conta'
+        ? 'Modo visitante • Sem cadastro obrigatório'
         : (appState.userEmail.isEmpty
             ? 'Conta de demonstração'
             : appState.userEmail);
 
     return Scaffold(
       appBar: AppBar(
-        leading: IconButton(
-          tooltip: 'Voltar',
-          constraints: const BoxConstraints(
-            minWidth: AppDimensions.minTouchTarget,
-            minHeight: AppDimensions.minTouchTarget,
-          ),
-          onPressed: () => _handleBack(context),
-          icon: const Icon(Icons.arrow_back_rounded),
-        ),
-        title: Text(
-          isProvider ? 'Dashboard do Prestador' : 'Perfil e Modo de Uso',
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Ir para Início',
-            constraints: const BoxConstraints(
-              minWidth: AppDimensions.minTouchTarget,
-              minHeight: AppDimensions.minTouchTarget,
-            ),
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                AppRoutes.homeCustomer,
-                (route) => false,
-              );
-            },
-            icon: const Icon(Icons.home_outlined),
-          ),
-          const SizedBox(width: AppDimensions.spacingXs),
-        ],
+        automaticallyImplyLeading: canPop,
+        titleSpacing: canPop ? 0 : AppDimensions.screenPadding,
+        title: const Text('Perfil'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -183,7 +155,6 @@ class ProfileSwitchView extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 1. Cartão de Identidade do Usuário + Status do Perfil.
               Card(
                 child: Padding(
                   padding: const EdgeInsets.all(AppDimensions.spacingSm),
@@ -192,15 +163,22 @@ class ProfileSwitchView extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          CircleAvatar(
-                            radius: 26,
-                            backgroundColor: AppColors.primaryContainer,
-                            foregroundColor: AppColors.primaryDark,
-                            child: Icon(
-                              isProvider
-                                  ? Icons.storefront_rounded
-                                  : Icons.person_rounded,
-                              size: 26,
+                          Container(
+                            width: 48,
+                            height: 48,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.primaryContainer,
+                              borderRadius: BorderRadius.circular(
+                                AppDimensions.controlRadius,
+                              ),
+                            ),
+                            child: Text(
+                              initials.isEmpty ? 'AF' : initials,
+                              style: textTheme.titleMedium?.copyWith(
+                                color: AppColors.primaryDark,
+                                fontWeight: FontWeight.w700,
+                              ),
                             ),
                           ),
                           const SizedBox(width: AppDimensions.spacingSm),
@@ -216,93 +194,30 @@ class ProfileSwitchView extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 2),
                                 Text(
-                                  appState.isGuest
-                                      ? 'Visitante • Sem cadastro obrigatório'
-                                      : (appState.userEmail.isEmpty
-                                          ? 'Conta identificada'
-                                          : appState.userEmail),
+                                  accountLabel,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: textTheme.bodyMedium,
+                                  style: textTheme.bodySmall,
                                 ),
                               ],
-                            ),
-                          ),
-                          const SizedBox(width: AppDimensions.spacingXs),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 10,
-                              vertical: 6,
-                            ),
-                            decoration: BoxDecoration(
-                              color: isProvider
-                                  ? AppColors.secondaryContainer
-                                  : AppColors.primaryContainer,
-                              borderRadius: BorderRadius.circular(999),
-                            ),
-                            child: Text(
-                              appState.activeProfile.label,
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: isProvider
-                                    ? AppColors.secondary
-                                    : AppColors.primaryDark,
-                              ),
                             ),
                           ),
                         ],
                       ),
                       if (appState.isGuest) ...[
-                        const SizedBox(height: AppDimensions.spacingSm),
-                        Container(
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: AppColors.warningContainer,
-                            borderRadius: BorderRadius.circular(
-                              AppDimensions.controlRadius,
+                        const SizedBox(height: AppDimensions.spacingXs),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: TextButton.icon(
+                            onPressed: () => _openProgressiveUpgradeSheet(
+                              context,
+                              appState,
                             ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Row(
-                                children: [
-                                  const Icon(
-                                    Icons.info_outline_rounded,
-                                    color: AppColors.warningForeground,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(
-                                    width: AppDimensions.spacingXs,
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      'Você está no modo visitante. Identifique seu e-mail quando quiser salvar seu histórico.',
-                                      style: textTheme.bodySmall?.copyWith(
-                                        color: AppColors.warningForeground,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: AppDimensions.spacingXs),
-                              Align(
-                                alignment: Alignment.centerRight,
-                                child: TextButton.icon(
-                                  onPressed: () =>
-                                      _openProgressiveUpgradeSheet(
-                                    context,
-                                    appState,
-                                  ),
-                                  icon: const Icon(
-                                    Icons.person_add_alt_1_rounded,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Completar cadastro'),
-                                ),
-                              ),
-                            ],
+                            icon: const Icon(
+                              Icons.person_add_alt_1_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Identificar e-mail'),
                           ),
                         ),
                       ],
@@ -310,318 +225,262 @@ class ProfileSwitchView extends StatelessWidget {
                   ),
                 ),
               ),
-              const SizedBox(height: AppDimensions.spacingSm),
-
-              // Alternador Bilateral Instantâneo (Cliente ⇄ Prestador).
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Alternar modo do aplicativo',
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Alterne instantaneamente entre agendar serviços como Cliente ou gerenciar atendimentos como Prestador.',
-                        style: textTheme.bodyMedium,
-                      ),
-                      const SizedBox(height: AppDimensions.spacingXs),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          isProvider
-                              ? 'Painel do Prestador ativo'
-                              : 'Visão do Cliente ativa',
-                          style: textTheme.titleMedium,
-                        ),
-                        subtitle: Text(
-                          isProvider
-                              ? 'Linha do tempo vertical, bloqueios e regras'
-                              : 'Busca de serviços, horários livres e histórico',
-                          style: textTheme.bodySmall,
-                        ),
-                        value: isProvider,
-                        onChanged: (enabled) => _switchProfile(
-                          context,
-                          appState,
-                          enabled ? UserProfile.prestador : UserProfile.cliente,
-                        ),
-                      ),
-                      const SizedBox(height: AppDimensions.spacingXs),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: AgendaFilterChip(
-                              label: 'Visão do Cliente',
-                              icon: Icons.person_outline_rounded,
-                              selected: !isProvider,
-                              onTap: () => _switchProfile(
-                                context,
-                                appState,
-                                UserProfile.cliente,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: AppDimensions.spacingXs),
-                          Expanded(
-                            child: AgendaFilterChip(
-                              label: 'Painel do Prestador',
-                              icon: Icons.storefront_outlined,
-                              selected: isProvider,
-                              onTap: () => _switchProfile(
-                                context,
-                                appState,
-                                UserProfile.prestador,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
+              const SizedBox(height: AppDimensions.spacingMd),
+              Text(
+                'Modo de uso',
+                style: textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppDimensions.spacingXs),
+              _ProfileModeCard(
+                title: 'Visão do cliente',
+                subtitle: 'Busque serviços e acompanhe suas reservas.',
+                icon: Icons.person_outline_rounded,
+                selected: !isProvider,
+                onTap: () => _switchProfile(
+                  context,
+                  appState,
+                  UserProfile.cliente,
+                ),
+              ),
+              const SizedBox(height: AppDimensions.spacingXs),
+              _ProfileModeCard(
+                title: 'Painel do prestador',
+                subtitle: 'Gerencie sua agenda e suas políticas.',
+                icon: Icons.calendar_view_day_outlined,
+                selected: isProvider,
+                onTap: () => _switchProfile(
+                  context,
+                  appState,
+                  UserProfile.prestador,
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingMd),
-
-              // Acessos rápidos contextualizados (Wireframe Dashboard do Prestador / Cliente).
+              Text(
+                'Atalhos rápidos',
+                style: textTheme.titleLarge,
+              ),
+              const SizedBox(height: AppDimensions.spacingXs),
               if (isProvider) ...[
-                Text(
-                  'Acessos rápidos',
-                  style: textTheme.titleLarge,
+                _ProfileActionTile(
+                  icon: Icons.calendar_today_outlined,
+                  title: 'Agenda do prestador',
+                  subtitle: '${appState.agendamentosAtivos.length} atendimentos ativos',
+                  onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
+                    AppRoutes.providerTimeline,
+                    (route) => false,
+                  ),
                 ),
                 const SizedBox(height: AppDimensions.spacingXs),
-                _DashboardGridSection(
-                  items: [
-                    _DashboardTileData(
-                      label: 'Agenda',
-                      subtitle: '${appState.agendamentosAtivos.length} ativos',
-                      icon: Icons.calendar_today_outlined,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.providerTimeline),
-                    ),
-                    _DashboardTileData(
-                      label: 'Atendimentos',
-                      subtitle: 'Controle de status',
-                      icon: Icons.assignment_outlined,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.appointmentStatus),
-                    ),
-                    _DashboardTileData(
-                      label: 'Serviços',
-                      subtitle: '${appState.services.length} ofertados',
-                      icon: Icons.content_cut_rounded,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.catalogServices),
-                    ),
-                    _DashboardTileData(
-                      label: 'Clientes',
-                      subtitle: '${appState.appointments.length} registros',
-                      icon: Icons.people_outline_rounded,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.customerHistory),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppDimensions.spacingMd),
-                Text(
-                  'Mais áreas',
-                  style: textTheme.titleLarge,
-                ),
-                const SizedBox(height: AppDimensions.spacingXs),
-                _DashboardGridSection(
-                  items: [
-                    _DashboardTileData(
-                      label: 'Histórico',
-                      subtitle: 'Todos atendimentos',
-                      icon: Icons.history_rounded,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.customerHistory),
-                    ),
-                    _DashboardTileData(
-                      label: 'Avaliações',
-                      subtitle: 'Feedbacks recebidos',
-                      icon: Icons.star_outline_rounded,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.ratingReview),
-                    ),
-                    _DashboardTileData(
-                      label: 'Disponibilidade',
-                      subtitle: '${appState.availableSlots.length} horários',
-                      icon: Icons.event_busy_outlined,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.slotSelector),
-                    ),
-                    _DashboardTileData(
-                      label: 'Regras e políticas',
-                      subtitle:
-                          'Cancelamento ${appState.janelaCancelamentoHoras}h',
-                      icon: Icons.verified_user_outlined,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.providerSettingsRules),
-                    ),
-                  ],
+                _ProfileActionTile(
+                  icon: Icons.tune_rounded,
+                  title: 'Políticas da agenda',
+                  subtitle:
+                      'Cancelamento ${appState.janelaCancelamentoHoras}h • Tolerância ${appState.toleranciaAtrasoMinutos} min',
+                  onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
+                    AppRoutes.providerSettingsRules,
+                    (route) => false,
+                  ),
                 ),
               ] else ...[
-                Text(
-                  'Atalhos da sua conta',
-                  style: textTheme.titleLarge,
+                _ProfileActionTile(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Minhas reservas',
+                  subtitle: 'Veja próximos horários e histórico',
+                  onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
+                    AppRoutes.customerHistory,
+                    (route) => false,
+                  ),
                 ),
                 const SizedBox(height: AppDimensions.spacingXs),
-                _DashboardGridSection(
-                  items: [
-                    _DashboardTileData(
-                      label: 'Meus agendamentos',
-                      subtitle: '${appState.agendamentosAtivos.length} ativos',
-                      icon: Icons.calendar_today_outlined,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.customerHistory),
-                    ),
-                    _DashboardTileData(
-                      label: 'Explorar serviços',
-                      subtitle: '${appState.services.length} opções',
-                      icon: Icons.storefront_outlined,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.catalogServices),
-                    ),
-                    _DashboardTileData(
-                      label: 'Avaliar atendimento',
-                      subtitle: 'Compartilhar nota',
-                      icon: Icons.star_outline_rounded,
-                      onTap: () => Navigator.of(context)
-                          .pushNamed(AppRoutes.ratingReview),
-                    ),
-                    _DashboardTileData(
-                      label: 'Trocar conta',
-                      subtitle: 'Login ou visitante',
-                      icon: Icons.login_rounded,
-                      onTap: () =>
-                          Navigator.of(context).pushNamed(AppRoutes.login),
-                    ),
-                  ],
+                _ProfileActionTile(
+                  icon: Icons.search_rounded,
+                  title: 'Explorar serviços',
+                  subtitle: '${appState.services.length} serviços disponíveis',
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRoutes.catalogServices),
                 ),
               ],
+              const SizedBox(height: AppDimensions.spacingXs),
+              _ProfileActionTile(
+                icon: Icons.login_rounded,
+                title: 'Trocar conta',
+                subtitle: 'Entrar com outro e-mail ou visitante',
+                onTap: () => Navigator.of(context).pushNamedAndRemoveUntil(
+                  AppRoutes.login,
+                  (route) => false,
+                ),
+              ),
             ],
           ),
         ),
       ),
-      bottomNavigationBar: ThumbZoneBottomBar(
-        child: PrimaryCtaButton(
-          label: isProvider
-              ? 'Abrir Agenda do Prestador'
-              : 'Alternar para Painel do Prestador',
-          icon: isProvider
-              ? Icons.calendar_view_day_rounded
-              : Icons.swap_horiz_rounded,
-          onPressed: () {
-            if (!isProvider) {
-              appState.alternarPerfil(UserProfile.prestador);
-            }
-            Navigator.of(context).pushNamed(AppRoutes.providerTimeline);
-          },
+      bottomNavigationBar: isProvider
+          ? const AgendaBottomNav.provider(currentIndex: 2)
+          : const AgendaBottomNav.customer(currentIndex: 2),
+    );
+  }
+}
+
+class _ProfileModeCard extends StatelessWidget {
+  const _ProfileModeCard({
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Material(
+      color: selected ? const Color(0xFFEAF2FF) : AppColors.surface,
+      borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        onTap: onTap,
+        child: Container(
+          constraints: const BoxConstraints(
+            minHeight: AppDimensions.minTouchTarget,
+          ),
+          padding: const EdgeInsets.all(AppDimensions.spacingSm),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+            border: Border.all(
+              color: selected ? AppColors.primary : AppColors.outline,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? AppColors.primaryContainer
+                      : AppColors.surfaceVariant,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  icon,
+                  color: selected ? AppColors.primaryDark : AppColors.onSurface,
+                  size: 20,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: textTheme.titleMedium?.copyWith(
+                        color: selected
+                            ? AppColors.primaryDark
+                            : AppColors.onSurface,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(subtitle, style: textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Icon(
+                selected
+                    ? Icons.check_circle_rounded
+                    : Icons.chevron_right_rounded,
+                color: selected
+                    ? AppColors.primary
+                    : AppColors.onSurfaceVariant,
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _DashboardTileData {
-  const _DashboardTileData({
-    required this.label,
-    required this.subtitle,
+class _ProfileActionTile extends StatelessWidget {
+  const _ProfileActionTile({
     required this.icon,
+    required this.title,
+    required this.subtitle,
     required this.onTap,
   });
 
-  final String label;
-  final String subtitle;
   final IconData icon;
+  final String title;
+  final String subtitle;
   final VoidCallback onTap;
-}
-
-class _DashboardGridSection extends StatelessWidget {
-  const _DashboardGridSection({required this.items});
-
-  final List<_DashboardTileData> items;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final isNarrow = constraints.maxWidth < 300;
-        final crossAxisCount = isNarrow ? 1 : 2;
-        final itemWidth = isNarrow
-            ? constraints.maxWidth
-            : (constraints.maxWidth - AppDimensions.spacingXs) / 2;
-
-        return Wrap(
-          spacing: AppDimensions.spacingXs,
-          runSpacing: AppDimensions.spacingXs,
-          children: items.map((item) {
-            return SizedBox(
-              width: itemWidth,
-              child: Card(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    item.onTap();
-                  },
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: crossAxisCount == 1 ? 72 : 112,
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Container(
-                            width: 40,
-                            height: 40,
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceVariant,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Icon(
-                              item.icon,
-                              color: AppColors.onSurface,
-                              size: 20,
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-                          Text(
-                            item.label,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            item.subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
+    return Card(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: AppDimensions.minTouchTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(AppDimensions.spacingSm),
+            child: Row(
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEAF2FF),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Icon(
+                    icon,
+                    color: AppColors.primaryDark,
+                    size: 20,
                   ),
                 ),
-              ),
-            );
-          }).toList(growable: false),
-        );
-      },
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: textTheme.bodySmall),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  color: AppColors.onSurfaceVariant,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

@@ -5,6 +5,7 @@ import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../models/appointment_model.dart';
 import '../../state/app_state.dart';
+import '../../widgets/agenda_bottom_nav.dart';
 import '../../widgets/service_item_card.dart';
 import '../../widgets/slot_filter_chip.dart';
 
@@ -21,8 +22,9 @@ enum _HistoryFilter {
 
 /// Tela 12 — Histórico Unificado de Reservas do Cliente.
 ///
-/// Consolida agendamentos ativos e anteriores com acelerador "Reagendar em 1 toque"
-/// (Heurística 7), cancelamento transparente (Heurística 3) e acesso à avaliação.
+/// Separa reservas em `Próximas` e `Anteriores`, integra sincronização com a
+/// agenda do celular, cancelamento protegido por confirmação (Heurística 5),
+/// reagendamento em 1 toque (Heurística 7) e acesso à avaliação.
 class CustomerHistoryView extends StatefulWidget {
   /// Cria a tela [CustomerHistoryView].
   const CustomerHistoryView({super.key});
@@ -33,6 +35,7 @@ class CustomerHistoryView extends StatefulWidget {
 
 class _CustomerHistoryViewState extends State<CustomerHistoryView> {
   _HistoryFilter _filter = _HistoryFilter.todos;
+  final Set<String> _savedCalendarIds = {};
 
   List<AppointmentModel> _applyFilter(List<AppointmentModel> list) {
     switch (_filter) {
@@ -75,43 +78,71 @@ class _CustomerHistoryViewState extends State<CustomerHistoryView> {
     );
   }
 
+  Future<void> _confirmCancel(
+    AppState appState,
+    AppointmentModel apt,
+  ) async {
+    HapticFeedback.selectionClick();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('Cancelar reserva?'),
+          content: Text(
+            'Deseja cancelar "${apt.servicoNome}" em ${apt.dataFormatada} às ${apt.hora}? '
+            'O cancelamento é gratuito até ${appState.janelaCancelamentoHoras}h antes.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Manter reserva'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: AppColors.errorForeground,
+                foregroundColor: Colors.white,
+                minimumSize: const Size(
+                  AppDimensions.minTouchTarget,
+                  AppDimensions.minTouchTarget,
+                ),
+              ),
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              child: const Text('Confirmar cancelamento'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+    appState.alterarStatusAgendamento(apt.id, AppointmentStatus.cancelado);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Reserva cancelada e horário liberado.'),
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
     final textTheme = Theme.of(context).textTheme;
     final items = _applyFilter(appState.appointments);
+    final upcoming = items.where((a) => a.isAtivo).toList(growable: false);
+    final past = items.where((a) => !a.isAtivo).toList(growable: false);
+    final canPop = Navigator.of(context).canPop();
 
     return Scaffold(
       appBar: AppBar(
-        titleSpacing: AppDimensions.screenPadding,
-        title: const Text('Histórico de Reservas'),
-        actions: [
-          IconButton(
-            tooltip: 'Início',
-            constraints: const BoxConstraints(
-              minWidth: AppDimensions.minTouchTarget,
-              minHeight: AppDimensions.minTouchTarget,
-            ),
-            onPressed: () {
-              HapticFeedback.selectionClick();
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                AppRoutes.homeCustomer,
-                (route) => false,
-              );
-            },
-            icon: const Icon(Icons.home_outlined),
-          ),
-          const SizedBox(width: AppDimensions.spacingXs),
-        ],
+        automaticallyImplyLeading: canPop,
+        titleSpacing: canPop ? 0 : AppDimensions.screenPadding,
+        title: const Text('Minhas reservas'),
       ),
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppDimensions.screenPadding,
-            AppDimensions.spacingXs,
-            AppDimensions.screenPadding,
-            AppDimensions.spacingMd,
-          ),
+          padding: const EdgeInsets.all(AppDimensions.screenPadding),
           children: [
             Container(
               padding: const EdgeInsets.all(12),
@@ -124,7 +155,7 @@ class _CustomerHistoryViewState extends State<CustomerHistoryView> {
                   const Icon(
                     Icons.info_outline_rounded,
                     size: 18,
-                    color: AppColors.success,
+                    color: AppColors.successForeground,
                   ),
                   const SizedBox(width: AppDimensions.spacingXs),
                   Expanded(
@@ -149,11 +180,7 @@ class _CustomerHistoryViewState extends State<CustomerHistoryView> {
                     child: AgendaFilterChip(
                       label: option.label,
                       selected: _filter == option,
-                      onTap: () {
-                        setState(() {
-                          _filter = option;
-                        });
-                      },
+                      onTap: () => setState(() => _filter = option),
                     ),
                   );
                 }).toList(growable: false),
@@ -170,205 +197,195 @@ class _CustomerHistoryViewState extends State<CustomerHistoryView> {
                   ),
                 ),
               )
-            else
-              ...items.map((apt) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppDimensions.spacingSm),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: AppointmentStatusBadge(status: apt.status),
+            else ...[
+              if (upcoming.isNotEmpty) ...[
+                Text('Próximas', style: textTheme.titleLarge),
+                const SizedBox(height: AppDimensions.spacingXs),
+                ...upcoming.map(
+                  (apt) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _ReservationCard(
+                      appointment: apt,
+                      savedInCalendar: _savedCalendarIds.contains(apt.id),
+                      onSaveCalendar: () {
+                        HapticFeedback.selectionClick();
+                        setState(() => _savedCalendarIds.add(apt.id));
+                        ScaffoldMessenger.of(context)
+                          ..hideCurrentSnackBar()
+                          ..showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Agendamento salvo na agenda do celular!',
                               ),
-                              Text(
-                                '${apt.dataFormatada} • ${apt.hora}',
-                                style: textTheme.bodySmall?.copyWith(
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 10),
-                          Text(
-                            apt.servicoNome,
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w600,
                             ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(apt.prestador, style: textTheme.bodyMedium),
-                          const SizedBox(height: 4),
-                          Text(
-                            apt.valorFormatado,
-                            style: textTheme.bodyLarge?.copyWith(
-                              color: AppColors.primary,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                          if (apt.avaliacaoEstrelas != null) ...[
-                            const SizedBox(height: AppDimensions.spacingXs),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.star_rounded,
-                                  size: 16,
-                                  color: AppColors.warning,
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Text(
-                                    'Sua avaliação: ${apt.avaliacaoEstrelas}/5'
-                                    '${(apt.comentarioAvaliacao ?? '').isNotEmpty ? ' • "${apt.comentarioAvaliacao}"' : ''}',
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: AppColors.onSurface,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
-                          const SizedBox(height: 12),
-                          Wrap(
-                            spacing: AppDimensions.spacingXs,
-                            runSpacing: AppDimensions.spacingXs,
-                            children: [
-                              FilledButton.tonalIcon(
-                                onPressed: () =>
-                                    _oneTapRebook(context, appState, apt),
-                                style: FilledButton.styleFrom(
-                                  minimumSize: const Size(
-                                    AppDimensions.minTouchTarget,
-                                    AppDimensions.minTouchTarget,
-                                  ),
-                                  backgroundColor: AppColors.primaryContainer,
-                                  foregroundColor: AppColors.primaryDark,
-                                ),
-                                icon: const Icon(Icons.replay_rounded, size: 18),
-                                label: const Text('Reagendar em 1 toque'),
-                              ),
-                              if (apt.isAtivo)
-                                OutlinedButton.icon(
-                                  onPressed: () {
-                                    HapticFeedback.selectionClick();
-                                    appState.alterarStatusAgendamento(
-                                      apt.id,
-                                      AppointmentStatus.cancelado,
-                                    );
-                                    ScaffoldMessenger.of(context)
-                                      ..hideCurrentSnackBar()
-                                      ..showSnackBar(
-                                        const SnackBar(
-                                          content: Text(
-                                            'Agendamento cancelado gratuitamente.',
-                                          ),
-                                        ),
-                                      );
-                                  },
-                                  style: OutlinedButton.styleFrom(
-                                    foregroundColor: AppColors.error,
-                                    side: const BorderSide(
-                                      color: AppColors.error,
-                                    ),
-                                  ),
-                                  icon: const Icon(
-                                    Icons.cancel_outlined,
-                                    size: 18,
-                                  ),
-                                  label: const Text('Cancelar'),
-                                ),
-                              if (apt.status == AppointmentStatus.finalizado)
-                                OutlinedButton.icon(
-                                  onPressed: () {
-                                    HapticFeedback.selectionClick();
-                                    Navigator.of(context).pushNamed(
-                                      AppRoutes.ratingReview,
-                                      arguments: apt.id,
-                                    );
-                                  },
-                                  icon: const Icon(
-                                    Icons.star_outline_rounded,
-                                    size: 18,
-                                  ),
-                                  label: Text(
-                                    apt.avaliacaoEstrelas == null
-                                        ? 'Avaliar'
-                                        : 'Editar nota',
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
+                          );
+                      },
+                      onCancel: () => _confirmCancel(appState, apt),
                     ),
                   ),
-                );
-              }),
+                ),
+              ],
+              if (past.isNotEmpty) ...[
+                if (upcoming.isNotEmpty)
+                  const SizedBox(height: AppDimensions.spacingXs),
+                Text('Anteriores', style: textTheme.titleLarge),
+                const SizedBox(height: AppDimensions.spacingXs),
+                ...past.map(
+                  (apt) => Padding(
+                    padding: const EdgeInsets.only(bottom: 12),
+                    child: _ReservationCard(
+                      appointment: apt,
+                      onRebook: () => _oneTapRebook(context, appState, apt),
+                      onRate: apt.status == AppointmentStatus.finalizado
+                          ? () {
+                              HapticFeedback.selectionClick();
+                              Navigator.of(context).pushNamed(
+                                AppRoutes.ratingReview,
+                                arguments: apt.id,
+                              );
+                            }
+                          : null,
+                    ),
+                  ),
+                ),
+              ],
+            ],
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBarTheme(
-        data: NavigationBarThemeData(
-          indicatorColor: AppColors.secondaryContainer,
-          iconTheme: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return const IconThemeData(color: AppColors.success);
-            }
-            return const IconThemeData(color: AppColors.onSurfaceVariant);
-          }),
-          labelTextStyle: WidgetStateProperty.resolveWith((states) {
-            if (states.contains(WidgetState.selected)) {
-              return const TextStyle(
-                color: AppColors.success,
-                fontWeight: FontWeight.w600,
-              );
-            }
-            return const TextStyle(
-              color: AppColors.onSurfaceVariant,
-              fontWeight: FontWeight.w500,
-            );
-          }),
-        ),
-        child: NavigationBar(
-          selectedIndex: 2,
-          onDestinationSelected: (index) {
-            HapticFeedback.selectionClick();
-            switch (index) {
-              case 0:
-                Navigator.of(context).pushNamed(AppRoutes.homeCustomer);
-              case 1:
-                Navigator.of(context).pushNamed(AppRoutes.catalogServices);
-              case 2:
-                break;
-              case 3:
-                Navigator.of(context).pushNamed(AppRoutes.profileSwitch);
-            }
-          },
-          destinations: const [
-            NavigationDestination(
-              icon: Icon(Icons.home_outlined),
-              selectedIcon: Icon(Icons.home_rounded),
-              label: 'Início',
+      bottomNavigationBar: const AgendaBottomNav.customer(currentIndex: 1),
+    );
+  }
+}
+
+class _ReservationCard extends StatelessWidget {
+  const _ReservationCard({
+    required this.appointment,
+    this.savedInCalendar = false,
+    this.onSaveCalendar,
+    this.onCancel,
+    this.onRebook,
+    this.onRate,
+  });
+
+  final AppointmentModel appointment;
+  final bool savedInCalendar;
+  final VoidCallback? onSaveCalendar;
+  final VoidCallback? onCancel;
+  final VoidCallback? onRebook;
+  final VoidCallback? onRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(AppDimensions.spacingSm),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: AppointmentStatusBadge(status: appointment.status),
+                  ),
+                ),
+                Text(
+                  appointment.valorFormatado,
+                  style: textTheme.bodyLarge?.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
             ),
-            NavigationDestination(
-              icon: Icon(Icons.store_mall_directory_outlined),
-              selectedIcon: Icon(Icons.store_mall_directory_rounded),
-              label: 'Catálogo',
+            const SizedBox(height: 10),
+            Text(
+              appointment.servicoNome,
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
-            NavigationDestination(
-              icon: Icon(Icons.history_rounded),
-              selectedIcon: Icon(Icons.history_rounded),
-              label: 'Histórico',
+            const SizedBox(height: 4),
+            Text(
+              '${appointment.prestador} • ${appointment.dataFormatada} às ${appointment.hora}',
+              style: textTheme.bodyMedium,
             ),
-            NavigationDestination(
-              icon: Icon(Icons.person_outline_rounded),
-              selectedIcon: Icon(Icons.person_rounded),
-              label: 'Perfil',
-            ),
+            if (appointment.avaliacaoEstrelas != null) ...[
+              const SizedBox(height: AppDimensions.spacingXs),
+              Row(
+                children: [
+                  const Icon(
+                    Icons.star_rounded,
+                    size: 16,
+                    color: AppColors.warning,
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      'Sua avaliação: ${appointment.avaliacaoEstrelas}/5'
+                      '${(appointment.comentarioAvaliacao ?? '').isNotEmpty ? ' • "${appointment.comentarioAvaliacao}"' : ''}',
+                      style: textTheme.bodySmall?.copyWith(
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+            if (onSaveCalendar != null ||
+                onCancel != null ||
+                onRebook != null ||
+                onRate != null) ...[
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: AppDimensions.spacingXs,
+                runSpacing: AppDimensions.spacingXs,
+                children: [
+                  if (onSaveCalendar != null)
+                    TextButton.icon(
+                      onPressed: onSaveCalendar,
+                      icon: Icon(
+                        savedInCalendar
+                            ? Icons.event_available_rounded
+                            : Icons.calendar_today_outlined,
+                        size: 18,
+                      ),
+                      label: Text(
+                        savedInCalendar ? 'Salvo na agenda' : 'Salvar na agenda',
+                      ),
+                    ),
+                  if (onCancel != null)
+                    TextButton.icon(
+                      onPressed: onCancel,
+                      style: TextButton.styleFrom(
+                        foregroundColor: AppColors.errorForeground,
+                      ),
+                      icon: const Icon(Icons.cancel_outlined, size: 18),
+                      label: const Text('Cancelar'),
+                    ),
+                  if (onRebook != null)
+                    TextButton.icon(
+                      onPressed: onRebook,
+                      icon: const Icon(Icons.replay_rounded, size: 18),
+                      label: const Text('Reagendar em 1 toque'),
+                    ),
+                  if (onRate != null)
+                    TextButton.icon(
+                      onPressed: onRate,
+                      icon: const Icon(Icons.star_outline_rounded, size: 18),
+                      label: Text(
+                        appointment.avaliacaoEstrelas == null
+                            ? 'Avaliar'
+                            : 'Editar nota',
+                      ),
+                    ),
+                ],
+              ),
+            ],
           ],
         ),
       ),

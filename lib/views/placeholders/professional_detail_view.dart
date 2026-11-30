@@ -2,36 +2,170 @@ import 'package:flutter/material.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
+import '../../models/service_model.dart';
 import '../../state/app_state.dart';
-import '../../widgets/service_item_card.dart';
 import 'placeholder_screen_scaffold.dart';
 
 /// Tela 6 — Detalhes do Profissional e do Estúdio.
 ///
-/// Exibe o especialista responsável, portfólio ilustrativo, endereço físico,
-/// detalhes do procedimento selecionado e avaliações prévias validadas.
+/// Exibe banner contextual por categoria, dados do especialista, endereço,
+/// procedimento selecionado, destaque do próximo horário disponível e avaliações.
 class ProfessionalDetailView extends StatelessWidget {
   /// Cria a tela [ProfessionalDetailView].
   const ProfessionalDetailView({super.key});
+
+  List<({IconData icon, String title, String subtitle})> _portfolioForCategory(
+    ServiceCategory category,
+  ) {
+    switch (category) {
+      case ServiceCategory.cabelo:
+        return const [
+          (
+            icon: Icons.content_cut_rounded,
+            title: 'Acabamento Navalhado',
+            subtitle: 'Precisão e simetria',
+          ),
+          (
+            icon: Icons.auto_awesome_rounded,
+            title: 'Visagismo Personalizado',
+            subtitle: 'Corte sob medida',
+          ),
+          (
+            icon: Icons.water_drop_outlined,
+            title: 'Lavagem & Finalização',
+            subtitle: 'Produtos profissionais',
+          ),
+        ];
+      case ServiceCategory.barba:
+        return const [
+          (
+            icon: Icons.face_retouching_natural_rounded,
+            title: 'Barboterapia Quente',
+            subtitle: 'Toalha quente e óleos',
+          ),
+          (
+            icon: Icons.content_cut_rounded,
+            title: 'Alinhamento Preciso',
+            subtitle: 'Contorno na navalha',
+          ),
+          (
+            icon: Icons.spa_outlined,
+            title: 'Hidratação Calmante',
+            subtitle: 'Pós-barba suavizante',
+          ),
+        ];
+      case ServiceCategory.estetica:
+        return const [
+          (
+            icon: Icons.spa_rounded,
+            title: 'Protocolo Facial',
+            subtitle: 'Higienização profunda',
+          ),
+          (
+            icon: Icons.face_rounded,
+            title: 'Design de Sobrancelha',
+            subtitle: 'Simetria natural',
+          ),
+          (
+            icon: Icons.verified_outlined,
+            title: 'Ambiente Esterilizado',
+            subtitle: 'Materiais descartáveis',
+          ),
+        ];
+    }
+  }
+
+  IconData _heroIconForCategory(ServiceCategory category) {
+    return switch (category) {
+      ServiceCategory.cabelo => Icons.content_cut_rounded,
+      ServiceCategory.barba => Icons.face_retouching_natural_rounded,
+      ServiceCategory.estetica => Icons.spa_rounded,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
     final service = appState.selectedService ?? appState.services.first;
     final textTheme = Theme.of(context).textTheme;
+    final nextSlotHour = appState.proximoHorarioDisponivelLabel ?? '10:30';
+    final selectedDate = appState.selectedDate;
+    final formattedDate =
+        '${selectedDate.day.toString().padLeft(2, '0')}/${selectedDate.month.toString().padLeft(2, '0')}';
 
     final userReviews = appState.appointments
         .where((apt) => apt.avaliacaoEstrelas != null)
         .toList(growable: false);
+    final portfolio = _portfolioForCategory(service.categoria);
 
     return PlaceholderScreenScaffold(
-      title: 'Detalhes do Profissional',
-      primaryActionLabel: 'Escolher data e horário',
+      screenNumber: 6,
+      title: 'Profissional',
+      description:
+          'Apresenta perfil do estabelecimento, procedimento selecionado, próximo horário disponível e avaliações.',
+      primaryActionLabel: 'Ver todos os horários',
       primaryRoute: AppRoutes.slotSelector,
-      showHomeShortcut: false,
+      showHomeShortcut: true,
       bodyContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          Container(
+            height: 112,
+            padding: const EdgeInsets.all(AppDimensions.spacingSm),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1557B0), Color(0xFF1A73E8)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withAlpha(36),
+                    borderRadius:
+                        BorderRadius.circular(AppDimensions.controlRadius),
+                  ),
+                  child: Icon(
+                    _heroIconForCategory(service.categoria),
+                    color: Colors.white,
+                    size: 30,
+                  ),
+                ),
+                const SizedBox(width: AppDimensions.spacingSm),
+                Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        service.prestadorNome,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        '${service.especialidade} • ${service.categoria.label}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.bodyMedium?.copyWith(
+                          color: Colors.white.withAlpha(230),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: AppDimensions.spacingSm),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(AppDimensions.spacingSm),
@@ -40,48 +174,23 @@ class ProfessionalDetailView extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const CircleAvatar(
-                        radius: 28,
-                        backgroundColor: AppColors.primaryContainer,
-                        foregroundColor: AppColors.primaryDark,
-                        child: Icon(Icons.person_rounded, size: 28),
+                      const Icon(
+                        Icons.star_rounded,
+                        size: 18,
+                        color: AppColors.warning,
                       ),
-                      const SizedBox(width: AppDimensions.spacingSm),
+                      const SizedBox(width: 4),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              service.prestadorNome,
-                              style: textTheme.titleLarge,
-                            ),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                const Icon(
-                                  Icons.star_rounded,
-                                  size: 18,
-                                  color: AppColors.warning,
-                                ),
-                                const SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    '${service.avaliacao.toStringAsFixed(1)} • Avaliações verificadas',
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: AppColors.onSurface,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ],
+                        child: Text(
+                          '${service.avaliacao.toStringAsFixed(1)} (${service.totalAvaliacoes} avaliações)',
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: AppColors.primaryDark,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: AppDimensions.spacingSm),
-                  const Divider(),
                   const SizedBox(height: AppDimensions.spacingXs),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,15 +198,13 @@ class ProfessionalDetailView extends StatelessWidget {
                       const Icon(
                         Icons.location_on_outlined,
                         size: 18,
-                        color: AppColors.primary,
+                        color: AppColors.onSurfaceVariant,
                       ),
                       const SizedBox(width: AppDimensions.spacingXs),
                       Expanded(
                         child: Text(
                           service.enderecoEstudio,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.onSurface,
-                          ),
+                          style: textTheme.bodyMedium,
                         ),
                       ),
                     ],
@@ -108,15 +215,13 @@ class ProfessionalDetailView extends StatelessWidget {
                       const Icon(
                         Icons.verified_user_outlined,
                         size: 18,
-                        color: AppColors.success,
+                        color: AppColors.successForeground,
                       ),
                       const SizedBox(width: AppDimensions.spacingXs),
                       Expanded(
                         child: Text(
                           'Cancelamento grátis até ${appState.janelaCancelamentoHoras}h antes do atendimento',
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.onSurfaceVariant,
-                          ),
+                          style: textTheme.bodySmall,
                         ),
                       ),
                     ],
@@ -126,39 +231,93 @@ class ProfessionalDetailView extends StatelessWidget {
             ),
           ),
           const SizedBox(height: AppDimensions.spacingSm),
-          Text(
-            'Procedimento selecionado',
-            style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(AppDimensions.spacingSm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    service.nome,
+                    style: textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (service.descricao.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    Text(service.descricao, style: textTheme.bodyMedium),
+                  ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          service.duracaoFormatada,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodyMedium,
+                        ),
+                      ),
+                      const SizedBox(width: AppDimensions.spacingXs),
+                      Text(
+                        service.precoFormatado,
+                        style: textTheme.titleMedium?.copyWith(
+                          color: AppColors.onSurface,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ),
-          const SizedBox(height: AppDimensions.spacingXs),
-          ServiceItemCard(service: service),
+          const SizedBox(height: AppDimensions.spacingSm),
+          Container(
+            padding: const EdgeInsets.all(AppDimensions.spacingSm),
+            decoration: BoxDecoration(
+              color: const Color(0xFFEAF2FF),
+              borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+              border: Border.all(color: AppColors.primaryContainer),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Próximo horário disponível',
+                  style: textTheme.titleMedium?.copyWith(
+                    color: AppColors.primaryDark,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Disponível em $formattedDate, às $nextSlotHour.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: AppColors.onSurface,
+                  ),
+                ),
+              ],
+            ),
+          ),
           const SizedBox(height: AppDimensions.spacingSm),
           Text(
-            'Portfólio do estúdio',
+            'Destaques do atendimento',
             style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: AppDimensions.spacingXs),
-          const SingleChildScrollView(
+          SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
               children: [
-                _PortfolioTile(
-                  icon: Icons.content_cut_rounded,
-                  title: 'Acabamento Navalhado',
-                  subtitle: 'Precisão e simetria',
-                ),
-                SizedBox(width: AppDimensions.spacingXs),
-                _PortfolioTile(
-                  icon: Icons.face_retouching_natural_rounded,
-                  title: 'Barboterapia',
-                  subtitle: 'Toalha quente e óleos',
-                ),
-                SizedBox(width: AppDimensions.spacingXs),
-                _PortfolioTile(
-                  icon: Icons.spa_rounded,
-                  title: 'Cuidados Faciais',
-                  subtitle: 'Protocolo relaxante',
-                ),
+                for (var i = 0; i < portfolio.length; i++) ...[
+                  if (i > 0) const SizedBox(width: AppDimensions.spacingXs),
+                  _PortfolioTile(
+                    icon: portfolio[i].icon,
+                    title: portfolio[i].title,
+                    subtitle: portfolio[i].subtitle,
+                  ),
+                ],
               ],
             ),
           ),
@@ -182,15 +341,9 @@ class ProfessionalDetailView extends StatelessWidget {
               ),
             ),
           const _ReviewCard(
-            author: 'Mariana Souza',
+            author: 'Rafael M.',
             stars: 5,
-            comment: 'Pontualidade impecável e ambiente muito higienizado.',
-          ),
-          const SizedBox(height: AppDimensions.spacingXs),
-          const _ReviewCard(
-            author: 'Carlos Eduardo',
-            stars: 5,
-            comment: 'Agendamento rápido, zero espera na recepção.',
+            comment: 'Atendimento no horário e excelente cuidado nos detalhes.',
           ),
         ],
       ),

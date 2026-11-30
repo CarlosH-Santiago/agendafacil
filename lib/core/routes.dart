@@ -1,10 +1,22 @@
 import 'package:flutter/material.dart';
 
+import '../views/home_customer_view.dart';
+import '../views/login_view.dart';
+import '../views/placeholders/appointment_status_view.dart';
 import '../views/placeholders/catalog_services_view.dart';
+import '../views/placeholders/checkout_view.dart';
+import '../views/placeholders/confirmation_success_view.dart';
+import '../views/placeholders/customer_history_view.dart';
 import '../views/placeholders/professional_detail_view.dart';
+import '../views/placeholders/profile_switch_view.dart';
+import '../views/placeholders/provider_settings_rules_view.dart';
+import '../views/placeholders/provider_timeline_view.dart';
+import '../views/placeholders/rating_review_view.dart';
 import '../views/placeholders/slot_selector_view.dart';
+import '../views/splash_view.dart';
+import 'theme.dart';
 
-/// Identificadores de rota do projeto, incluindo as telas arquivadas.
+/// Constantes de rotas nomeadas das 14 telas oficiais do AgendaFácil.
 abstract final class AppRoutes {
   /// Tela 1: Splash Screen.
   static const String splash = '/';
@@ -29,6 +41,9 @@ abstract final class AppRoutes {
 
   /// Tela 8: Checkout e Resumo da Reserva.
   static const String checkout = '/checkout';
+
+  /// Estado 08B: Horário liberado após expiração da trava de 5 minutos.
+  static const String slotExpired = '/slot-expired';
 
   /// Tela 9: Confirmação e Salvar na Agenda.
   static const String confirmationSuccess = '/confirmation-success';
@@ -178,31 +193,67 @@ abstract final class AppRouter {
     return null;
   }
 
-  /// Rotas ativadas nesta versão.
+  /// Tabela oficial das 14 rotas nomeadas e estado de expiração [AppRoutes.slotExpired].
   static Map<String, WidgetBuilder> get routes => {
+        AppRoutes.splash: (_) => const SplashView(),
+        AppRoutes.login: (_) => const LoginView(),
+        AppRoutes.homeCustomer: (_) => const HomeCustomerView(),
+        AppRoutes.profileSwitch: (_) => const ProfileSwitchView(),
         AppRoutes.catalogServices: (_) => const CatalogServicesView(),
         AppRoutes.professionalDetail: (_) => const ProfessionalDetailView(),
         AppRoutes.slotSelector: (_) => const SlotSelectorView(),
+        AppRoutes.checkout: (_) => const CheckoutView(),
+        AppRoutes.slotExpired: (_) => const CheckoutView(forceExpiredView: true),
+        AppRoutes.confirmationSuccess: (_) => const ConfirmationSuccessView(),
+        AppRoutes.providerTimeline: (_) => const ProviderTimelineView(),
+        AppRoutes.appointmentStatus: (_) => const AppointmentStatusView(),
+        AppRoutes.customerHistory: (_) => const CustomerHistoryView(),
+        AppRoutes.ratingReview: (_) => const RatingReviewView(),
+        AppRoutes.providerSettingsRules: (_) =>
+            const ProviderSettingsRulesView(),
       };
 
-  /// Abre o catálogo e fornece os destinos anteriores para links diretos.
-  static List<Route<dynamic>> initialRoutes(String routeName) => [
-        onGenerateRoute(const RouteSettings(name: AppRoutes.catalogServices)),
-        if (routeName == AppRoutes.professionalDetail ||
-            routeName == AppRoutes.slotSelector)
-          onGenerateRoute(
-              const RouteSettings(name: AppRoutes.professionalDetail)),
-        if (routeName == AppRoutes.slotSelector)
-          onGenerateRoute(const RouteSettings(name: AppRoutes.slotSelector)),
-      ];
-
+  /// Gera transições suaves para entrada no fluxo e fallback seguro.
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     final builder = routes[settings.name];
+
+    if (builder != null &&
+        (settings.name == AppRoutes.login ||
+            settings.name == AppRoutes.homeCustomer ||
+            settings.name == AppRoutes.providerTimeline)) {
+      return PageRouteBuilder<void>(
+        settings: settings,
+        transitionDuration: AppDurations.routeTransition,
+        pageBuilder: (context, _, __) => builder(context),
+        transitionsBuilder: (_, animation, __, child) {
+          final curved = CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curved,
+            child: SlideTransition(
+              position: Tween<Offset>(
+                begin: const Offset(0, 0.03),
+                end: Offset.zero,
+              ).animate(curved),
+              child: child,
+            ),
+          );
+        },
+      );
+    }
+
+    if (builder != null) {
+      return MaterialPageRoute<void>(
+        settings: settings,
+        builder: builder,
+      );
+    }
+
     return MaterialPageRoute<void>(
-      settings: builder == null
-          ? const RouteSettings(name: AppRoutes.catalogServices)
-          : settings,
-      builder: builder ?? routes[AppRoutes.catalogServices]!,
+      settings: const RouteSettings(name: AppRoutes.homeCustomer),
+      builder: (_) => const HomeCustomerView(),
     );
   }
 }

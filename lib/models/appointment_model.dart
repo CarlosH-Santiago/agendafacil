@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 enum AppointmentStatus {
   confirmado(
     'Confirmado',
-    Color(0xFF34A853),
+    Color(0xFF137333),
     Color(0xFFE6F4EA),
     Icons.event_available_rounded,
   ),
@@ -16,7 +16,7 @@ enum AppointmentStatus {
   ),
   cancelado(
     'Cancelado',
-    Color(0xFFEA4335),
+    Color(0xFFC5221F),
     Color(0xFFFCE8E6),
     Icons.cancel_outlined,
   ),
@@ -61,6 +61,8 @@ class AppointmentModel {
     this.valor = 0,
     this.avaliacaoEstrelas,
     this.comentarioAvaliacao,
+    this.metodoPagamento = 'Pix',
+    this.duracaoMinutos = 40,
   });
 
   /// Identificador único do agendamento.
@@ -93,6 +95,12 @@ class AppointmentModel {
   /// Comentário opcional registrado pelo cliente na avaliação do serviço.
   final String? comentarioAvaliacao;
 
+  /// Forma de pagamento preferencial selecionada no checkout.
+  final String metodoPagamento;
+
+  /// Duração estimada do atendimento em minutos.
+  final int duracaoMinutos;
+
   /// Indica se o agendamento ainda está ativo para exibição nos próximos atendimentos.
   bool get isAtivo =>
       status == AppointmentStatus.confirmado ||
@@ -103,6 +111,19 @@ class AppointmentModel {
     final day = data.day.toString().padLeft(2, '0');
     final month = data.month.toString().padLeft(2, '0');
     return '$day/$month/${data.year}';
+  }
+
+  /// Intervalo de horário formatado no padrão `HH:mm–HH:mm` (ex.: `10:00–10:40`).
+  String get horarioIntervalo {
+    final parts = hora.split(':');
+    if (parts.length != 2) return hora;
+    final startHour = int.tryParse(parts[0]);
+    final startMinute = int.tryParse(parts[1]);
+    if (startHour == null || startMinute == null) return hora;
+    final totalMinutes = (startHour * 60) + startMinute + duracaoMinutos;
+    final endHour = ((totalMinutes ~/ 60) % 24).toString().padLeft(2, '0');
+    final endMinute = (totalMinutes % 60).toString().padLeft(2, '0');
+    return '$hora–$endHour:$endMinute';
   }
 
   /// Valor formatado no padrão brasileiro (ex.: `R$ 50,00`).
@@ -121,6 +142,8 @@ class AppointmentModel {
     double? valor,
     int? avaliacaoEstrelas,
     String? comentarioAvaliacao,
+    String? metodoPagamento,
+    int? duracaoMinutos,
   }) {
     return AppointmentModel(
       id: id ?? this.id,
@@ -133,6 +156,8 @@ class AppointmentModel {
       valor: valor ?? this.valor,
       avaliacaoEstrelas: avaliacaoEstrelas ?? this.avaliacaoEstrelas,
       comentarioAvaliacao: comentarioAvaliacao ?? this.comentarioAvaliacao,
+      metodoPagamento: metodoPagamento ?? this.metodoPagamento,
+      duracaoMinutos: duracaoMinutos ?? this.duracaoMinutos,
     );
   }
 }

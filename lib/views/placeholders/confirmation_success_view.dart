@@ -8,10 +8,10 @@ import '../../widgets/primary_cta_button.dart';
 import '../../widgets/service_item_card.dart';
 import 'placeholder_screen_scaffold.dart';
 
-/// Tela 9 — Confirmação da Reserva e Sincronização com Agenda do Celular.
+/// Tela 9 — Confirmação da Reserva e Sincronização com Agenda do Celular (09A).
 ///
-/// Exibe feedback imediato com ícone animado de sucesso, resumo do comprovante
-/// e botão dedicado "Salvar na Agenda do Celular".
+/// Exibe feedback imediato com ícone animado de sucesso, comprovante do
+/// agendamento e ações ancoradas na Zona do Polegar sem seta de voltar.
 class ConfirmationSuccessView extends StatefulWidget {
   /// Cria a tela [ConfirmationSuccessView].
   const ConfirmationSuccessView({super.key});
@@ -41,22 +41,48 @@ class _ConfirmationSuccessViewState extends State<ConfirmationSuccessView> {
   @override
   Widget build(BuildContext context) {
     final appState = AppStateScope.of(context);
-    final next = appState.proximoAgendamento ??
+    final booking = appState.ultimoAgendamentoConfirmado ??
+        appState.proximoAgendamento ??
         (appState.appointments.isNotEmpty ? appState.appointments.first : null);
     final textTheme = Theme.of(context).textTheme;
 
     return PlaceholderScreenScaffold(
-      title: 'Agendamento Confirmado',
-      primaryActionLabel: 'Ver histórico de reservas',
+      screenNumber: 9,
+      title: 'Reserva confirmada',
+      description:
+          'Feedback visual imediato da reserva efetivada com opção dedicada para salvar o compromisso na agenda do dispositivo móvel.',
+      primaryActionLabel: 'Ver minhas reservas',
       primaryRoute: AppRoutes.customerHistory,
-      secondaryActionLabel: 'Voltar para o início',
-      secondaryRoute: AppRoutes.homeCustomer,
-      onSecondaryAction: () {
-        Navigator.of(context).pushNamedAndRemoveUntil(
-          AppRoutes.homeCustomer,
-          (route) => false,
-        );
-      },
+      showBackButton: false,
+      bottomBarWidget: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          PrimaryCtaButton(
+            label: _savedToDeviceCalendar
+                ? 'Salvo na Agenda do Celular'
+                : 'Salvar na Agenda do Celular',
+            icon: _savedToDeviceCalendar
+                ? Icons.event_available_rounded
+                : Icons.calendar_month_rounded,
+            backgroundColor: _savedToDeviceCalendar
+                ? AppColors.successForeground
+                : AppColors.primary,
+            onPressed: _saveToCalendar,
+          ),
+          const SizedBox(height: AppDimensions.spacingXs),
+          PrimaryCtaButton(
+            label: 'Ver minhas reservas',
+            isOutlined: true,
+            onPressed: () {
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                AppRoutes.customerHistory,
+                (route) => false,
+              );
+            },
+          ),
+        ],
+      ),
       bodyContent: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -73,42 +99,42 @@ class _ConfirmationSuccessViewState extends State<ConfirmationSuccessView> {
                       return Transform.scale(scale: scale, child: child);
                     },
                     child: Container(
-                      width: 72,
-                      height: 72,
-                      decoration: const BoxDecoration(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
                         color: AppColors.secondaryContainer,
-                        shape: BoxShape.circle,
+                        borderRadius: BorderRadius.circular(18),
                       ),
                       child: const Icon(
-                        Icons.check_circle_rounded,
-                        color: AppColors.success,
-                        size: 44,
+                        Icons.check_rounded,
+                        color: AppColors.successForeground,
+                        size: 34,
                       ),
                     ),
                   ),
                   const SizedBox(height: AppDimensions.spacingSm),
                   Text(
-                    'Tudo certo com seu horário!',
+                    'Agendamento confirmado',
                     textAlign: TextAlign.center,
-                    style: textTheme.titleLarge,
+                    style: textTheme.headlineMedium,
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    next == null
+                    booking == null
                         ? 'Sua reserva foi registrada com sucesso.'
-                        : 'Seu atendimento está confirmado para ${next.dataFormatada} às ${next.hora}.',
+                        : 'Seu horário em ${booking.prestador} está confirmado.',
                     textAlign: TextAlign.center,
                     style: textTheme.bodyMedium,
                   ),
-                  if (next != null) ...[
+                  if (booking != null) ...[
                     const SizedBox(height: AppDimensions.spacingSm),
-                    AppointmentStatusBadge(status: next.status),
+                    AppointmentStatusBadge(status: booking.status),
                   ],
                 ],
               ),
             ),
           ),
-          if (next != null) ...[
+          if (booking != null) ...[
             const SizedBox(height: AppDimensions.spacingSm),
             Card(
               child: Padding(
@@ -117,56 +143,106 @@ class _ConfirmationSuccessViewState extends State<ConfirmationSuccessView> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Comprovante da reserva',
+                      booking.servicoNome,
                       style: textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: AppDimensions.spacingXs),
-                    Text(
-                      next.servicoNome,
-                      style: textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Profissional Responsável: ${next.prestador}',
-                      style: textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Data e horário: ${next.dataFormatada} • ${next.hora}',
-                      style: textTheme.bodyMedium,
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Valor combinado: ${next.valorFormatado}',
-                      style: textTheme.bodyLarge?.copyWith(
-                        color: AppColors.primary,
                         fontWeight: FontWeight.w700,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      booking.prestador,
+                      style: textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 12),
+                    _ReceiptRow(label: 'Data', value: booking.dataFormatada),
+                    const SizedBox(height: 6),
+                    _ReceiptRow(
+                      label: 'Horário',
+                      value: booking.horarioIntervalo,
+                    ),
+                    const SizedBox(height: 6),
+                    _ReceiptRow(
+                      label: 'Pagamento',
+                      value: booking.metodoPagamento,
+                    ),
+                    const SizedBox(height: 6),
+                    _ReceiptRow(
+                      label: 'Total',
+                      value: booking.valorFormatado,
+                      highlight: true,
                     ),
                   ],
                 ),
               ),
             ),
+            if (_savedToDeviceCalendar) ...[
+              const SizedBox(height: AppDimensions.spacingSm),
+              Container(
+                padding: const EdgeInsets.all(AppDimensions.spacingSm),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEAF2FF),
+                  borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Evento salvo no calendário',
+                      style: textTheme.titleMedium?.copyWith(
+                        color: AppColors.primaryDark,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${booking.dataFormatada}, das ${booking.horarioIntervalo}.',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: AppColors.onSurface,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ],
-          const SizedBox(height: AppDimensions.spacingSm),
-          PrimaryCtaButton(
-            label: _savedToDeviceCalendar
-                ? 'Salvo na Agenda do Celular'
-                : 'Salvar na Agenda do Celular',
-            icon: _savedToDeviceCalendar
-                ? Icons.event_available_rounded
-                : Icons.calendar_month_rounded,
-            backgroundColor: _savedToDeviceCalendar
-                ? AppColors.success
-                : AppColors.primaryDark,
-            onPressed: _saveToCalendar,
-          ),
         ],
       ),
+    );
+  }
+}
+
+class _ReceiptRow extends StatelessWidget {
+  const _ReceiptRow({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
+
+  final String label;
+  final String value;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+
+    return Row(
+      children: [
+        Expanded(
+          child: Text(label, style: textTheme.bodyMedium),
+        ),
+        const SizedBox(width: AppDimensions.spacingXs),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: textTheme.bodyLarge?.copyWith(
+              color: highlight ? AppColors.primary : AppColors.onSurface,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

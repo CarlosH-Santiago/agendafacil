@@ -29,11 +29,17 @@ abstract final class AppColors {
   /// Cor semântica para confirmações e feedback positivo.
   static const Color success = Color(0xFF34A853);
 
+  /// Cor de texto e ícone com alto contraste sobre fundos de sucesso.
+  static const Color successForeground = Color(0xFF137333);
+
   /// Cor semântica para alertas, avaliações e atendimentos em andamento.
   static const Color warning = Color(0xFFFBBC04);
 
   /// Cor semântica para erros, bloqueios de horário e cancelamentos.
   static const Color error = Color(0xFFEA4335);
+
+  /// Cor de texto e ícone com alto contraste sobre fundos de erro.
+  static const Color errorForeground = Color(0xFFC5221F);
 
   /// Alias semântico para [outline].
   static const Color border = outline;
@@ -330,6 +336,39 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
         ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        height: 72,
+        indicatorColor: AppColors.primaryContainer,
+        indicatorShape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
+        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const IconThemeData(color: AppColors.primaryDark, size: 22);
+          }
+          return const IconThemeData(
+            color: AppColors.onSurfaceVariant,
+            size: 22,
+          );
+        }),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const TextStyle(
+              color: AppColors.primaryDark,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            );
+          }
+          return const TextStyle(
+            color: AppColors.onSurfaceVariant,
+            fontSize: 12,
+            fontWeight: FontWeight.w500,
+          );
+        }),
       ),
     );
   }

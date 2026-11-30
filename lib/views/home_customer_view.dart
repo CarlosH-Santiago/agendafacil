@@ -6,9 +6,16 @@ import '../core/theme.dart';
 import '../models/appointment_model.dart';
 import '../models/service_model.dart';
 import '../state/app_state.dart';
+import '../widgets/agenda_bottom_nav.dart';
 import '../widgets/service_item_card.dart';
+import '../widgets/slot_filter_chip.dart';
 
+/// Tela 3 — Home / Dashboard do Cliente.
+///
+/// Centraliza busca imediata, filtro por categoria com alvos >= 48x48 dp,
+/// cartão de próximo agendamento com reagendamento em 1 toque e catálogo rápido.
 class HomeCustomerView extends StatefulWidget {
+  /// Cria a tela inicial do cliente [HomeCustomerView].
   const HomeCustomerView({super.key});
 
   @override
@@ -48,58 +55,6 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
     Navigator.of(context).pushNamed(
       reserved ? AppRoutes.checkout : AppRoutes.slotSelector,
     );
-  }
-
-  Future<void> _confirmCancelAppointment(
-    AppState appState,
-    AppointmentModel appointment,
-  ) async {
-    HapticFeedback.selectionClick();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Cancelar agendamento?'),
-          content: Text(
-            'Deseja cancelar "${appointment.servicoNome}" marcado para '
-            '${appointment.dataFormatada} às ${appointment.hora}? '
-            'O horário voltará a ficar livre.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Manter'),
-            ),
-            FilledButton(
-              style: FilledButton.styleFrom(
-                backgroundColor: AppColors.error,
-                foregroundColor: Colors.white,
-                minimumSize: const Size(
-                  AppDimensions.minTouchTarget,
-                  AppDimensions.minTouchTarget,
-                ),
-              ),
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Confirmar cancelamento'),
-            ),
-          ],
-        );
-      },
-    );
-
-    if (confirmed != true || !mounted) return;
-    appState.alterarStatusAgendamento(
-      appointment.id,
-      AppointmentStatus.cancelado,
-    );
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 2),
-          content: Text('Agendamento cancelado e horário liberado.'),
-        ),
-      );
   }
 
   void _openNotificationsSheet(AppState appState) {
@@ -186,9 +141,7 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
     final lastAppointment = nextAppointment ??
         (allAppointments.isNotEmpty ? allAppointments.first : null);
     final filteredServices = appState.filteredServices;
-    final recentAppointments = allAppointments
-        .where((apt) => apt.id != nextAppointment?.id)
-        .toList(growable: false);
+    final nextSlotHour = appState.proximoHorarioDisponivelLabel ?? '10:30';
 
     return Scaffold(
       body: SafeArea(
@@ -200,9 +153,22 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
             AppDimensions.spacingMd,
           ),
           children: [
-            // Cabeçalho: Saudação + Notificações + Perfil (Tela 4).
             Row(
               children: [
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryContainer,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(
+                    Icons.calendar_month_rounded,
+                    color: AppColors.primaryDark,
+                    size: 20,
+                  ),
+                ),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -211,13 +177,12 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
                         'Olá, ${appState.userName}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.headlineMedium,
+                        style: textTheme.titleLarge,
                       ),
-                      const SizedBox(height: 2),
                       Text(
                         appState.isGuest
                             ? 'Modo Visitante • Agende sem cadastro'
-                            : 'Bem-vindo de volta ao AgendaFácil',
+                            : 'AgendaFácil',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: textTheme.bodySmall,
@@ -232,30 +197,24 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
                   hasBadge: appState.agendamentosAtivos.isNotEmpty,
                   onPressed: () => _openNotificationsSheet(appState),
                 ),
-                const SizedBox(width: AppDimensions.spacingXs),
-                _HeaderCircleButton(
-                  tooltip: 'Perfil e alternância de modo',
-                  icon: Icons.person_outline_rounded,
-                  onPressed: () {
-                    HapticFeedback.selectionClick();
-                    Navigator.of(context).pushNamed(AppRoutes.profileSwitch);
-                  },
-                ),
               ],
             ),
             const SizedBox(height: AppDimensions.spacingSm),
-
-            // Barra de busca em tempo real (< 100 ms).
+            Text(
+              'O que vamos agendar?',
+              style: textTheme.headlineMedium,
+            ),
+            const SizedBox(height: AppDimensions.spacingSm),
             TextField(
               controller: _searchController,
               onChanged: appState.atualizarBusca,
               textInputAction: TextInputAction.search,
               decoration: InputDecoration(
-                hintText: 'Buscar serviços, profissionais...',
-                fillColor: AppColors.surfaceVariant,
+                hintText: 'Buscar serviço ou profissional',
+                fillColor: AppColors.surface,
                 prefixIcon: const Icon(
                   Icons.search_rounded,
-                  color: AppColors.onSurfaceVariant,
+                  color: AppColors.primaryDark,
                 ),
                 suffixIcon: appState.searchQuery.isNotEmpty
                     ? IconButton(
@@ -274,53 +233,29 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
                     : null,
               ),
             ),
-            const SizedBox(height: AppDimensions.spacingMd),
-
-            // Carrossel horizontal de categorias circulares (>= 48x48 dp).
+            const SizedBox(height: AppDimensions.spacingSm),
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _CategoryCircleItem(
+                  AgendaFilterChip(
                     label: 'Todos',
-                    icon: Icons.apps_rounded,
                     selected: appState.selectedCategory == null,
                     onTap: () => appState.selecionarCategoria(null),
                   ),
-                  const SizedBox(width: AppDimensions.spacingSm),
-                  _CategoryCircleItem(
-                    label: ServiceCategory.cabelo.label,
-                    icon: Icons.content_cut_rounded,
-                    selected:
-                        appState.selectedCategory == ServiceCategory.cabelo,
-                    onTap: () =>
-                        appState.selecionarCategoria(ServiceCategory.cabelo),
-                  ),
-                  const SizedBox(width: AppDimensions.spacingSm),
-                  _CategoryCircleItem(
-                    label: ServiceCategory.barba.label,
-                    icon: Icons.face_retouching_natural_rounded,
-                    selected:
-                        appState.selectedCategory == ServiceCategory.barba,
-                    onTap: () =>
-                        appState.selecionarCategoria(ServiceCategory.barba),
-                  ),
-                  const SizedBox(width: AppDimensions.spacingSm),
-                  _CategoryCircleItem(
-                    label: ServiceCategory.estetica.label,
-                    icon: Icons.spa_outlined,
-                    selected:
-                        appState.selectedCategory == ServiceCategory.estetica,
-                    onTap: () =>
-                        appState.selecionarCategoria(ServiceCategory.estetica),
-                  ),
+                  const SizedBox(width: AppDimensions.spacingXs),
+                  for (final category in ServiceCategory.values) ...[
+                    AgendaFilterChip(
+                      label: category.label,
+                      selected: appState.selectedCategory == category,
+                      onTap: () => appState.selecionarCategoria(category),
+                    ),
+                    const SizedBox(width: AppDimensions.spacingXs),
+                  ],
                 ],
               ),
             ),
             const SizedBox(height: AppDimensions.spacingMd),
-
-            // Próximo agendamento (Card de destaque conforme Wireframe + Heurística 7).
             Text(
               'Próximo agendamento',
               style: textTheme.titleLarge,
@@ -331,27 +266,22 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
               canRebookLast: lastAppointment != null,
               onOneTapRebook: () =>
                   _handleOneTapRebook(appState, lastAppointment),
-              onManage: () {
+              onViewReservations: () {
                 HapticFeedback.selectionClick();
                 Navigator.of(context).pushNamed(AppRoutes.customerHistory);
               },
-              onCancel: nextAppointment == null
-                  ? null
-                  : () => _confirmCancelAppointment(appState, nextAppointment),
               onBookNew: () {
                 HapticFeedback.selectionClick();
                 Navigator.of(context).pushNamed(AppRoutes.catalogServices);
               },
             ),
             const SizedBox(height: AppDimensions.spacingMd),
-
-            // Populares perto de você (Carrossel horizontal do Wireframe).
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Expanded(
                   child: Text(
-                    'Populares perto de você',
+                    'Disponível em breve (${filteredServices.length})',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: textTheme.titleLarge,
@@ -362,40 +292,9 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
                     HapticFeedback.selectionClick();
                     Navigator.of(context).pushNamed(AppRoutes.catalogServices);
                   },
-                  child: const Text('Ver todos'),
+                  child: const Text('Ver catálogo'),
                 ),
               ],
-            ),
-            const SizedBox(height: AppDimensions.spacingXs),
-            SizedBox(
-              height: 184,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: appState.services.length,
-                separatorBuilder: (_, __) =>
-                    const SizedBox(width: AppDimensions.spacingXs),
-                itemBuilder: (context, index) {
-                  final service = appState.services[index];
-                  final distanceKm = (1.2 + index * 0.6).toStringAsFixed(1);
-                  return _PopularPlaceCard(
-                    service: service,
-                    distanceLabel: '$distanceKm km',
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      appState.selecionarServico(service);
-                      Navigator.of(context)
-                          .pushNamed(AppRoutes.professionalDetail);
-                    },
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: AppDimensions.spacingMd),
-
-            // Serviços disponíveis (lista filtrada reativamente).
-            Text(
-              'Serviços disponíveis (${filteredServices.length})',
-              style: textTheme.titleLarge,
             ),
             const SizedBox(height: AppDimensions.spacingXs),
             if (filteredServices.isEmpty)
@@ -413,6 +312,8 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
                   padding: const EdgeInsets.only(bottom: 12),
                   child: ServiceItemCard(
                     service: service,
+                    compact: true,
+                    availability: 'Hoje · $nextSlotHour',
                     onTap: () {
                       HapticFeedback.selectionClick();
                       appState.selecionarServico(service);
@@ -427,97 +328,10 @@ class _HomeCustomerViewState extends State<HomeCustomerView> {
                   ),
                 ),
               ),
-
-            // Seus últimos agendamentos (conforme Wireframe).
-            if (recentAppointments.isNotEmpty) ...[
-              const SizedBox(height: AppDimensions.spacingXs),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(
-                      'Seus últimos agendamentos',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleLarge,
-                    ),
-                  ),
-                  TextButton(
-                    onPressed: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.of(context)
-                          .pushNamed(AppRoutes.customerHistory);
-                    },
-                    child: const Text('Histórico'),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppDimensions.spacingXs),
-              ...recentAppointments.map(
-                (item) => Padding(
-                  padding: const EdgeInsets.only(
-                    bottom: AppDimensions.spacingXs,
-                  ),
-                  child: _RecentAppointmentTile(
-                    appointment: item,
-                    onTap: () {
-                      HapticFeedback.selectionClick();
-                      Navigator.of(context)
-                          .pushNamed(AppRoutes.customerHistory);
-                    },
-                    onRebook: () => _handleOneTapRebook(appState, item),
-                  ),
-                ),
-              ),
-            ],
           ],
         ),
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: 0,
-        onDestinationSelected: (index) {
-          HapticFeedback.selectionClick();
-          switch (index) {
-            case 0:
-              break;
-            case 1:
-              Navigator.of(context).pushNamed(AppRoutes.catalogServices);
-            case 2:
-              Navigator.of(context).pushNamed(AppRoutes.slotSelector);
-            case 3:
-              Navigator.of(context).pushNamed(AppRoutes.customerHistory);
-            case 4:
-              Navigator.of(context).pushNamed(AppRoutes.profileSwitch);
-          }
-        },
-        destinations: const [
-          NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home_rounded),
-            label: 'Início',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.search_rounded),
-            selectedIcon: Icon(Icons.manage_search_rounded),
-            label: 'Buscar',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.calendar_today_outlined),
-            selectedIcon: Icon(Icons.calendar_today_rounded),
-            label: 'Agenda',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.history_rounded),
-            selectedIcon: Icon(Icons.history_toggle_off_rounded),
-            label: 'Histórico',
-          ),
-          NavigationDestination(
-            icon: Icon(Icons.person_outline_rounded),
-            selectedIcon: Icon(Icons.person_rounded),
-            label: 'Perfil',
-          ),
-        ],
-      ),
+      bottomNavigationBar: const AgendaBottomNav.customer(currentIndex: 0),
     );
   }
 }
@@ -543,7 +357,7 @@ class _HeaderCircleButton extends StatelessWidget {
       child: Tooltip(
         message: tooltip,
         child: Material(
-          color: AppColors.surfaceVariant,
+          color: AppColors.surface,
           shape: const CircleBorder(
             side: BorderSide(color: AppColors.outline),
           ),
@@ -580,97 +394,19 @@ class _HeaderCircleButton extends StatelessWidget {
   }
 }
 
-class _CategoryCircleItem extends StatelessWidget {
-  const _CategoryCircleItem({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final circleColor =
-        selected ? AppColors.primaryContainer : AppColors.surfaceVariant;
-    final borderColor = selected ? AppColors.primary : AppColors.outline;
-    final iconColor = selected ? AppColors.primaryDark : AppColors.onSurface;
-
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Categoria $label',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppDimensions.controlRadius),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(
-            minWidth: 68,
-            minHeight: AppDimensions.minTouchTarget,
-          ),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedContainer(
-                  duration: AppDurations.instantFeedback,
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: circleColor,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: borderColor,
-                      width: selected ? 1.5 : 1.0,
-                    ),
-                  ),
-                  child: Icon(icon, color: iconColor, size: 24),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                    color: selected
-                        ? AppColors.primaryDark
-                        : AppColors.onSurface,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _NextAppointmentHighlightCard extends StatelessWidget {
   const _NextAppointmentHighlightCard({
     required this.appointment,
     required this.canRebookLast,
     required this.onOneTapRebook,
-    required this.onManage,
-    required this.onCancel,
+    required this.onViewReservations,
     required this.onBookNew,
   });
 
   final AppointmentModel? appointment;
   final bool canRebookLast;
   final VoidCallback onOneTapRebook;
-  final VoidCallback onManage;
-  final VoidCallback? onCancel;
+  final VoidCallback onViewReservations;
   final VoidCallback onBookNew;
 
   @override
@@ -727,324 +463,52 @@ class _NextAppointmentHighlightCard extends StatelessWidget {
     }
 
     final item = appointment!;
-    return Card(
-      color: AppColors.surface,
-      child: Padding(
-        padding: const EdgeInsets.all(AppDimensions.spacingSm),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        item.servicoNome,
-                        style: textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Profissional: ${item.prestador}',
-                        style: textTheme.bodyMedium,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppDimensions.spacingXs),
-                AppointmentStatusBadge(status: item.status),
-              ],
-            ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                const Icon(
-                  Icons.calendar_today_outlined,
-                  size: 16,
-                  color: AppColors.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppDimensions.spacingXs),
-                Expanded(
-                  child: Text(
-                    '${item.dataFormatada} • ${item.hora}',
-                    style: textTheme.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                const Icon(
-                  Icons.location_on_outlined,
-                  size: 16,
-                  color: AppColors.onSurfaceVariant,
-                ),
-                const SizedBox(width: AppDimensions.spacingXs),
-                Expanded(
-                  child: Text(
-                    item.prestador,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: textTheme.bodyMedium,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppDimensions.spacingSm),
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final rebookBtn = OutlinedButton.icon(
-                  onPressed: onOneTapRebook,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.primary,
-                    side: const BorderSide(color: AppColors.primary, width: 1.5),
-                    minimumSize: const Size(
-                      AppDimensions.minTouchTarget,
-                      AppDimensions.minTouchTarget,
-                    ),
-                  ),
-                  icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text(
-                    'Reagendar em 1 toque',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                );
-
-                final manageBtn = OutlinedButton(
-                  onPressed: onManage,
-                  onLongPress: onCancel,
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: AppColors.onSurface,
-                    side: const BorderSide(color: AppColors.outline, width: 1),
-                    minimumSize: const Size(
-                      AppDimensions.minTouchTarget,
-                      AppDimensions.minTouchTarget,
-                    ),
-                  ),
-                  child: const Text(
-                    'Gerenciar',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                );
-
-                if (constraints.maxWidth < 310) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      rebookBtn,
-                      const SizedBox(height: AppDimensions.spacingXs),
-                      manageBtn,
-                    ],
-                  );
-                }
-
-                return Row(
-                  children: [
-                    Expanded(flex: 3, child: rebookBtn),
-                    const SizedBox(width: AppDimensions.spacingXs),
-                    Expanded(flex: 2, child: manageBtn),
-                  ],
-                );
-              },
-            ),
-            if (onCancel != null) ...[
-              const SizedBox(height: 4),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: onCancel,
-                  style: TextButton.styleFrom(
-                    foregroundColor: AppColors.error,
-                  ),
-                  icon: const Icon(Icons.cancel_outlined, size: 18),
-                  label: const Text('Cancelar agendamento'),
-                ),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PopularPlaceCard extends StatelessWidget {
-  const _PopularPlaceCard({
-    required this.service,
-    required this.distanceLabel,
-    required this.onTap,
-  });
-
-  final ServiceModel service;
-  final String distanceLabel;
-  final VoidCallback onTap;
-
-  IconData _iconForCategory(ServiceCategory category) {
-    switch (category) {
-      case ServiceCategory.cabelo:
-        return Icons.content_cut_rounded;
-      case ServiceCategory.barba:
-        return Icons.face_retouching_natural_rounded;
-      case ServiceCategory.estetica:
-        return Icons.spa_outlined;
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return SizedBox(
-      width: 176,
-      child: Card(
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                height: 76,
-                width: double.infinity,
-                color: AppColors.surfaceVariant,
-                alignment: Alignment.center,
-                child: Icon(
-                  _iconForCategory(service.categoria),
-                  size: 30,
-                  color: AppColors.primary,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      service.prestadorNome,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: textTheme.bodyLarge?.copyWith(
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Row(
-                      children: [
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 15,
-                          color: AppColors.warning,
-                        ),
-                        const SizedBox(width: 2),
-                        Text(
-                          service.avaliacao.toStringAsFixed(1),
-                          style: textTheme.bodySmall?.copyWith(
-                            color: AppColors.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Text(
-                            '• ${service.categoria.label}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      distanceLabel,
-                      style: textTheme.bodySmall,
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RecentAppointmentTile extends StatelessWidget {
-  const _RecentAppointmentTile({
-    required this.appointment,
-    required this.onTap,
-    required this.onRebook,
-  });
-
-  final AppointmentModel appointment;
-  final VoidCallback onTap;
-  final VoidCallback onRebook;
-
-  @override
-  Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-
-    return Card(
-      child: InkWell(
+    return Container(
+      padding: const EdgeInsets.all(AppDimensions.spacingSm),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF2FF),
         borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(AppDimensions.spacingSm),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        border: Border.all(color: AppColors.primaryContainer),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          AppointmentStatusBadge(status: item.status),
+          const SizedBox(height: 10),
+          Text(
+            item.servicoNome,
+            style: textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${item.prestador} • ${item.dataFormatada} às ${item.hora}',
+            style: textTheme.bodyMedium,
+          ),
+          const SizedBox(height: AppDimensions.spacingSm),
+          Wrap(
+            spacing: AppDimensions.spacingXs,
+            runSpacing: AppDimensions.spacingXs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          appointment.servicoNome,
-                          style: textTheme.titleMedium?.copyWith(
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          appointment.prestador,
-                          style: textTheme.bodyMedium,
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${appointment.dataFormatada} às ${appointment.hora}',
-                          style: textTheme.bodySmall,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: AppDimensions.spacingXs),
-                  AppointmentStatusBadge(status: appointment.status),
-                ],
-              ),
-              const SizedBox(height: 10),
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: onRebook,
-                  icon: const Icon(Icons.replay_rounded, size: 18),
-                  label: const Text('Reagendar em 1 toque'),
+              OutlinedButton.icon(
+                onPressed: onOneTapRebook,
+                style: OutlinedButton.styleFrom(
+                  backgroundColor: AppColors.surface,
+                  foregroundColor: AppColors.primaryDark,
+                  side: const BorderSide(color: AppColors.primary),
                 ),
+                icon: const Icon(Icons.replay_rounded, size: 18),
+                label: const Text('Reagendar em 1 toque'),
+              ),
+              TextButton(
+                onPressed: onViewReservations,
+                child: const Text('Ver minhas reservas'),
               ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

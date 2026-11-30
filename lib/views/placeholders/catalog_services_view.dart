@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../state/app_state.dart';
+import '../../widgets/agenda_bottom_nav.dart';
 import '../../widgets/primary_cta_button.dart';
 import '../../widgets/service_item_card.dart';
 
@@ -12,8 +14,9 @@ const _noFilters = (maxPrice: 0, maxDuration: 0, minRating: 0);
 const _highlight = Color(0xFFEAF2FF);
 const _weekdays = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
 
-/// Tela 05 — Catálogo e busca de serviços.
+/// Tela 05 — Catálogo e busca de serviços com filtros avançados (05A).
 class CatalogServicesView extends StatefulWidget {
+  /// Cria a tela [CatalogServicesView].
   const CatalogServicesView({super.key});
 
   @override
@@ -59,8 +62,7 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
     final dayNumber = date.day;
     for (final slot in appState.timeSlots) {
       if (slot.status == SlotStatus.disponivel) {
-        final time = slot.hora;
-        return '$day, $dayNumber · $time';
+        return '$day, $dayNumber · ${slot.hora}';
       }
     }
     return 'Sem horário neste dia';
@@ -71,6 +73,8 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
     final appState = AppStateScope.of(context);
     final textTheme = Theme.of(context).textTheme;
     final navigator = Navigator.of(context);
+    final canPop = navigator.canPop();
+
     final services = appState.servicesMatching(_search.text).where(
           (service) =>
               (_filters.maxPrice == 0 || service.preco <= _filters.maxPrice) &&
@@ -83,9 +87,23 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
 
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 72,
+        automaticallyImplyLeading: canPop,
+        leading: canPop
+            ? IconButton(
+                tooltip: 'Voltar',
+                constraints: const BoxConstraints(
+                  minWidth: AppDimensions.minTouchTarget,
+                  minHeight: AppDimensions.minTouchTarget,
+                ),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  navigator.pop();
+                },
+                icon: const Icon(Icons.arrow_back_rounded),
+              )
+            : null,
+        titleSpacing: canPop ? 0 : AppDimensions.screenPadding,
         title: const Text('Explorar serviços'),
-        automaticallyImplyLeading: false,
       ),
       body: SafeArea(
         bottom: false,
@@ -97,12 +115,15 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
               controller: _search,
               style: textTheme.bodyLarge,
               textInputAction: TextInputAction.search,
-              onChanged: (_) => setState(() {}),
+              onChanged: (value) {
+                appState.atualizarBusca(value);
+                setState(() {});
+              },
               decoration: InputDecoration(
                 hintText: 'Buscar serviço ou profissional',
                 contentPadding: const EdgeInsets.symmetric(
                   horizontal: AppDimensions.spacingSm,
-                  vertical: 18,
+                  vertical: 16,
                 ),
                 prefixIcon:
                     const Icon(Icons.search, color: AppColors.primaryDark),
@@ -110,8 +131,16 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
                     ? null
                     : IconButton(
                         tooltip: 'Limpar busca',
+                        constraints: const BoxConstraints(
+                          minWidth: AppDimensions.minTouchTarget,
+                          minHeight: AppDimensions.minTouchTarget,
+                        ),
                         icon: const Icon(Icons.close),
-                        onPressed: () => setState(_search.clear),
+                        onPressed: () {
+                          _search.clear();
+                          appState.atualizarBusca('');
+                          setState(() {});
+                        },
                       ),
               ),
             ),
@@ -121,15 +150,15 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
               runSpacing: AppDimensions.spacingXs,
               children: [
                 for (final (label, width, value) in [
-                  ('Preço', 104.0, _filters.maxPrice),
-                  ('Duração', 112.0, _filters.maxDuration),
-                  ('Avaliação', 126.0, _filters.minRating),
+                  ('Preço', 100.0, _filters.maxPrice),
+                  ('Duração', 108.0, _filters.maxDuration),
+                  ('Avaliação', 120.0, _filters.minRating),
                 ])
                   OutlinedButton(
                     onPressed: _openFilters,
                     style: OutlinedButton.styleFrom(
                       minimumSize: Size(width, AppDimensions.minTouchTarget),
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       textStyle: textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w500,
                       ),
@@ -148,7 +177,7 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(label),
-                        const Icon(Icons.arrow_drop_down, size: 18)
+                        const Icon(Icons.arrow_drop_down, size: 18),
                       ],
                     ),
                   ),
@@ -175,9 +204,11 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
                   child: Column(
                     children: [
                       const Text('Nenhum serviço encontrado.'),
+                      const SizedBox(height: 4),
                       TextButton(
                         onPressed: () {
                           appState.selecionarCategoria(null);
+                          appState.atualizarBusca('');
                           setState(() {
                             _search.clear();
                             _filters = _noFilters;
@@ -207,6 +238,7 @@ class _CatalogServicesViewState extends State<CatalogServicesView> {
           ],
         ),
       ),
+      bottomNavigationBar: const AgendaBottomNav.customer(currentIndex: 0),
     );
   }
 }
@@ -229,9 +261,21 @@ class _CatalogFiltersViewState extends State<_CatalogFiltersView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 72,
         title: const Text('Filtrar serviços'),
         leading: const CloseButton(),
+        actions: [
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _maxPrice = 0;
+                _maxDuration = 0;
+                _minRating = 0;
+              });
+            },
+            child: const Text('Limpar'),
+          ),
+          const SizedBox(width: AppDimensions.spacingXs),
+        ],
       ),
       body: SafeArea(
         bottom: false,
@@ -245,9 +289,9 @@ class _CatalogFiltersViewState extends State<_CatalogFiltersView> {
                 0: 'Qualquer preço',
                 40: r'Até R$ 40,00',
                 60: r'Até R$ 60,00',
-                100: r'Até R$ 100,00'
+                100: r'Até R$ 100,00',
               },
-              onChanged: (value) => _maxPrice = value,
+              onChanged: (value) => setState(() => _maxPrice = value),
             ),
             const SizedBox(height: AppDimensions.spacingSm),
             _FilterField(
@@ -257,9 +301,9 @@ class _CatalogFiltersViewState extends State<_CatalogFiltersView> {
                 0: 'Qualquer duração',
                 30: 'Até 30 min',
                 45: 'Até 45 min',
-                60: 'Até 60 min'
+                60: 'Até 60 min',
               },
-              onChanged: (value) => _maxDuration = value,
+              onChanged: (value) => setState(() => _maxDuration = value),
             ),
             const SizedBox(height: AppDimensions.spacingSm),
             _FilterField(
@@ -269,25 +313,21 @@ class _CatalogFiltersViewState extends State<_CatalogFiltersView> {
                 0: 'Qualquer avaliação',
                 3: '3 estrelas ou mais',
                 4: '4 estrelas ou mais',
-                5: '5 estrelas'
+                5: '5 estrelas',
               },
-              onChanged: (value) => _minRating = value,
+              onChanged: (value) => setState(() => _minRating = value),
             ),
           ],
         ),
       ),
-      bottomNavigationBar: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: PrimaryCtaButton(
-            label: 'Aplicar filtros',
-            backgroundColor: AppColors.primaryDark,
-            onPressed: () => Navigator.of(context).pop<_CatalogFilters>((
-              maxPrice: _maxPrice,
-              maxDuration: _maxDuration,
-              minRating: _minRating,
-            )),
-          ),
+      bottomNavigationBar: ThumbZoneBottomBar(
+        child: PrimaryCtaButton(
+          label: 'Aplicar filtros',
+          onPressed: () => Navigator.of(context).pop<_CatalogFilters>((
+            maxPrice: _maxPrice,
+            maxDuration: _maxDuration,
+            minRating: _minRating,
+          )),
         ),
       ),
     );
@@ -313,18 +353,18 @@ class _FilterField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(title, style: Theme.of(context).textTheme.bodyLarge),
-        const SizedBox(height: 4),
+        const SizedBox(height: 6),
         Semantics(
           label: title,
           child: DropdownButtonFormField<int>(
-            initialValue: value,
+            value: value,
             isExpanded: true,
             items: [
               for (final option in options.entries)
                 DropdownMenuItem(value: option.key, child: Text(option.value)),
             ],
-            onChanged: (value) {
-              if (value != null) onChanged(value);
+            onChanged: (selected) {
+              if (selected != null) onChanged(selected);
             },
           ),
         ),

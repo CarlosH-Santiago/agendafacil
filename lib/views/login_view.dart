@@ -5,13 +5,12 @@ import '../core/routes.dart';
 import '../core/theme.dart';
 import '../state/app_state.dart';
 import '../widgets/primary_cta_button.dart';
-import 'home_customer_view.dart';
 
 /// Tela 2 — Login progressivo com destaque para entrada imediata como visitante.
 ///
 /// Materializa o acesso sem cadastro obrigatório (opt-out login), inclui botão
-/// explícito de retorno à Tela 1 (Heurística 3) e seletor bilateral acessível
-/// com alvos >= 48x48 dp.
+/// explícito de retorno à Tela 1 (Heurística 3), seletor bilateral acessível
+/// e atalho discreto para contas de demonstração.
 class LoginView extends StatefulWidget {
   /// Cria a tela de autenticação progressiva [LoginView].
   const LoginView({super.key});
@@ -61,6 +60,73 @@ class _LoginViewState extends State<LoginView> {
     });
   }
 
+  void _openDemoAccountsSheet() {
+    HapticFeedback.selectionClick();
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        final textTheme = Theme.of(context).textTheme;
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppDimensions.screenPadding,
+              4,
+              AppDimensions.screenPadding,
+              AppDimensions.spacingMd,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Contas de demonstração',
+                  style: textTheme.titleLarge,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Preencha as credenciais de teste em 1 toque (senha: 123456).',
+                  style: textTheme.bodyMedium,
+                ),
+                const SizedBox(height: AppDimensions.spacingSm),
+                ...AppState.contasTeste.map(
+                  (account) => Padding(
+                    padding: const EdgeInsets.only(bottom: AppDimensions.spacingXs),
+                    child: Card(
+                      child: ListTile(
+                        leading: CircleAvatar(
+                          backgroundColor: AppColors.primaryContainer,
+                          foregroundColor: AppColors.primaryDark,
+                          child: Icon(
+                            account.perfil == UserProfile.prestador
+                                ? Icons.storefront_outlined
+                                : Icons.person_outline_rounded,
+                          ),
+                        ),
+                        title: Text(
+                          account.rotulo,
+                          style: textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        subtitle: Text(account.email),
+                        trailing: const Icon(Icons.chevron_right_rounded),
+                        onTap: () {
+                          Navigator.of(sheetContext).pop();
+                          _applyTestAccount(account);
+                        },
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   void _submitCredentials() {
     HapticFeedback.selectionClick();
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -87,14 +153,10 @@ class _LoginViewState extends State<LoginView> {
     }
 
     if (_selectedProfile == UserProfile.prestador) {
-      Navigator.of(context).pushAndRemoveUntil(
-        MaterialPageRoute<void>(
-          settings: const RouteSettings(name: AppRoutes.homeCustomer),
-          builder: (_) => const HomeCustomerView(),
-        ),
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRoutes.providerTimeline,
         (route) => false,
       );
-      Navigator.of(context).pushNamed(AppRoutes.providerTimeline);
       return;
     }
 
@@ -116,7 +178,7 @@ class _LoginViewState extends State<LoginView> {
           onPressed: _handleBackToSplash,
           icon: const Icon(Icons.arrow_back_rounded),
         ),
-        title: const Text('Entrar no AgendaFácil'),
+        title: const Text('Bem-vindo ao AgendaFácil'),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
@@ -124,94 +186,36 @@ class _LoginViewState extends State<LoginView> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                'Acesse sua conta',
-                style: textTheme.headlineMedium,
-              ),
-              const SizedBox(height: AppDimensions.spacingXs),
-              Text(
-                'Explore horários livres e valores como visitante sem cadastro prévio ou entre com seu e-mail.',
-                style: textTheme.bodyMedium,
-              ),
-              const SizedBox(height: AppDimensions.spacingMd),
-              // Cartão destacado de Login Progressivo (Autenticação Opcional).
               Container(
                 padding: const EdgeInsets.all(AppDimensions.spacingSm),
                 decoration: BoxDecoration(
-                  color: AppColors.primaryContainer,
+                  color: const Color(0xFFEAF2FF),
                   borderRadius: BorderRadius.circular(AppDimensions.cardRadius),
-                  border: Border.all(
-                    color: AppColors.primary.withAlpha(72),
-                  ),
                 ),
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(999),
-                          ),
-                          child: const Text(
-                            'Acesso Rápido',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: AppDimensions.spacingXs),
-                        Expanded(
-                          child: Text(
-                            'Sem cadastro obrigatório',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.primaryDark,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
                     Text(
-                      'Quer consultar horários livres e agendar em menos de 45 segundos?',
+                      'Explore como visitante',
                       style: textTheme.titleMedium?.copyWith(
                         color: AppColors.onSurface,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
-                    const SizedBox(height: AppDimensions.spacingSm),
-                    PrimaryCtaButton(
-                      label: 'Entrar como Visitante',
-                      icon: Icons.explore_rounded,
-                      onPressed: _enterAsGuest,
+                    const SizedBox(height: 4),
+                    Text(
+                      'Veja serviços, preços e horários disponíveis antes de entrar na sua conta.',
+                      style: textTheme.bodyMedium,
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: AppDimensions.spacingMd),
-              Row(
-                children: [
-                  const Expanded(child: Divider()),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Text(
-                      'ou entre com sua conta',
-                      style: textTheme.bodyMedium,
-                    ),
-                  ),
-                  const Expanded(child: Divider()),
-                ],
+              Text(
+                'Já tem uma conta?',
+                style: textTheme.titleLarge,
               ),
               const SizedBox(height: AppDimensions.spacingSm),
-              // Seletor bilateral com altura mínima >= 48 dp.
               SegmentedButton<UserProfile>(
                 style: SegmentedButton.styleFrom(
                   minimumSize: const Size(
@@ -252,7 +256,7 @@ class _LoginViewState extends State<LoginView> {
                       textInputAction: TextInputAction.next,
                       decoration: const InputDecoration(
                         labelText: 'E-mail',
-                        hintText: 'nome@exemplo.com',
+                        hintText: 'voce@exemplo.com',
                         prefixIcon: Icon(Icons.email_outlined),
                       ),
                       validator: (value) {
@@ -274,7 +278,7 @@ class _LoginViewState extends State<LoginView> {
                       onFieldSubmitted: (_) => _submitCredentials(),
                       decoration: InputDecoration(
                         labelText: 'Senha',
-                        hintText: 'Mínimo de 4 caracteres',
+                        hintText: 'Digite sua senha',
                         prefixIcon: const Icon(Icons.lock_outline_rounded),
                         suffixIcon: IconButton(
                           tooltip: _obscurePassword
@@ -304,74 +308,40 @@ class _LoginViewState extends State<LoginView> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: AppDimensions.spacingSm),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppColors.surface,
-                        borderRadius: BorderRadius.circular(
-                          AppDimensions.controlRadius,
-                        ),
-                        border: Border.all(color: AppColors.outline),
+                    const SizedBox(height: AppDimensions.spacingXs),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _openDemoAccountsSheet,
+                        icon: const Icon(Icons.badge_outlined, size: 18),
+                        label: const Text('Contas de demonstração'),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Contas de teste disponíveis (senha: 123456)',
-                            style: textTheme.bodySmall?.copyWith(
-                              color: AppColors.onSurface,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Wrap(
-                            spacing: AppDimensions.spacingXs,
-                            runSpacing: AppDimensions.spacingXs,
-                            children: AppState.contasTeste.map((account) {
-                              return ActionChip(
-                                materialTapTargetSize:
-                                    MaterialTapTargetSize.padded,
-                                avatar: Icon(
-                                  account.perfil == UserProfile.prestador
-                                      ? Icons.storefront_outlined
-                                      : Icons.person_outline_rounded,
-                                  size: 18,
-                                  color: AppColors.primaryDark,
-                                ),
-                                label: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  child: Text(account.rotulo),
-                                ),
-                                onPressed: () => _applyTestAccount(account),
-                              );
-                            }).toList(growable: false),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            'Cliente: ${AppState.contaClienteTeste.email}\n'
-                            'Prestador: ${AppState.contaPrestadorTeste.email}',
-                            style: textTheme.bodySmall,
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: AppDimensions.spacingMd),
-                    PrimaryCtaButton(
-                      label: _selectedProfile == UserProfile.prestador
-                          ? 'Entrar como Prestador'
-                          : 'Entrar com E-mail',
-                      icon: Icons.login_rounded,
-                      isOutlined: true,
-                      onPressed: _submitCredentials,
                     ),
                   ],
                 ),
               ),
             ],
           ),
+        ),
+      ),
+      bottomNavigationBar: ThumbZoneBottomBar(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PrimaryCtaButton(
+              label: 'Entrar como Visitante',
+              onPressed: _enterAsGuest,
+            ),
+            const SizedBox(height: AppDimensions.spacingXs),
+            PrimaryCtaButton(
+              label: _selectedProfile == UserProfile.prestador
+                  ? 'Entrar como Prestador'
+                  : 'Entrar com E-mail',
+              isOutlined: true,
+              onPressed: _submitCredentials,
+            ),
+          ],
         ),
       ),
     );
